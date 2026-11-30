@@ -24,17 +24,45 @@ class InstagramProvider(
         InstagramUrlPolicy.supports(uri.scheme, uri.host, uri.path)
 
     override fun resolve(uri: Uri): SocialContent {
-        val canonical = InstagramUrlPolicy.canonicalUrl(
+        val canonical = canonicalInstagramUrlFor(
             scheme = uri.scheme,
             host = uri.host,
             path = uri.path,
-        ) ?: error("URL Instagram non supportata")
+            rawUrl = uri.toString(),
+            http = http,
+        )
 
         return resolveCanonicalInstagram(
             canonicalUrl = canonical,
             http = http,
         )
     }
+}
+
+internal fun canonicalInstagramUrlFor(
+    scheme: String?,
+    host: String?,
+    path: String?,
+    rawUrl: String,
+    http: UrlConnectionHttpClient,
+): String {
+    InstagramUrlPolicy.canonicalUrl(scheme, host, path)?.let { return it }
+
+    require(InstagramUrlPolicy.requiresRedirectResolution(scheme, host, path)) {
+        "URL Instagram non supportata"
+    }
+
+    val finalUrl = http.resolveFinalUrl(rawUrl)
+    val finalUri = runCatching { URI(finalUrl) }
+        .getOrElse { throw IllegalArgumentException("Redirect Instagram non valido", it) }
+
+    return InstagramUrlPolicy.canonicalUrl(
+        scheme = finalUri.scheme,
+        host = finalUri.host,
+        path = finalUri.path,
+    ) ?: throw IllegalArgumentException(
+        "Il link di condivisione Instagram non ha risolto a un post o reel pubblico supportato",
+    )
 }
 
 internal fun resolveCanonicalInstagram(

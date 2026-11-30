@@ -51,4 +51,20 @@ class InstagramUrlPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun appShareLinksRequireRedirectResolution() {
+        assertTrue(InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/BAYSkYEUNg"))
+        assertTrue(InstagramUrlPolicy.supports("https", "instagram.com", "/share/reel/ABC_123/"))
+        assertTrue(InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/p/ABC-123/"))
+        assertTrue(
+            InstagramUrlPolicy.requiresRedirectResolution("https", "www.instagram.com", "/share/BAYSkYEUNg"),
+        )
+
+        assertFalse(InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/"))
+        assertFalse(InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/stories/ABC/"))
+        assertFalse(InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/reel/ABC/extra/"))
+        assertFalse(InstagramUrlPolicy.supports("https", "fakeinstagram.com", "/share/ABC"))
+        assertFalse(InstagramUrlPolicy.supports("http", "www.instagram.com", "/share/ABC"))
+    }
 }

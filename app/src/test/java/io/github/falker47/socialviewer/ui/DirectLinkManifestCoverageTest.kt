@@ -30,6 +30,9 @@ class DirectLinkManifestCoverageTest {
     fun instagramAndThreadsUseWildcardSubdomainsForStableUserSelection() {
         assertTrue(manifestClaims("https://www.instagram.com/p/CODE_123/"))
         assertTrue(manifestClaims("https://m.instagram.com/reel/CODE_123/"))
+        assertTrue(manifestClaims("https://www.instagram.com/share/BAYSkYEUNg"))
+        assertTrue(manifestClaims("https://instagram.com/share/reel/CODE_123/"))
+        assertFalse(manifestClaims("https://www.instagram.com/alice/"))
         assertTrue(manifestClaims("https://www.threads.com/t/CODE_123/"))
         assertTrue(manifestClaims("https://www.threads.net/t/CODE_123/"))
 
