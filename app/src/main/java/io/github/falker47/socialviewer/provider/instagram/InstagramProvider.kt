@@ -7,6 +7,7 @@ import io.github.falker47.socialviewer.provider.ProviderContentUnavailableExcept
 import io.github.falker47.socialviewer.provider.SocialProvider
 import org.json.JSONObject
 import java.net.URI
+import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -24,17 +25,41 @@ class InstagramProvider(
         InstagramUrlPolicy.supports(uri.scheme, uri.host, uri.path)
 
     override fun resolve(uri: Uri): SocialContent {
-        val canonical = InstagramUrlPolicy.canonicalUrl(
+        val canonical = canonicalInstagramUrlFor(
             scheme = uri.scheme,
             host = uri.host,
             path = uri.path,
-        ) ?: error("URL Instagram non supportata")
+            http = http,
+        )
 
         return resolveCanonicalInstagram(
             canonicalUrl = canonical,
             http = http,
         )
     }
+}
+
+internal fun canonicalInstagramUrlFor(
+    scheme: String?,
+    host: String?,
+    path: String?,
+    http: UrlConnectionHttpClient,
+): String {
+    InstagramUrlPolicy.canonicalUrl(scheme, host, path)?.let { return it }
+
+    val shareUrl = InstagramUrlPolicy.shareUrl(scheme, host, path)
+        ?: error("URL Instagram non supportata")
+
+    // Only the bare share path is sent (no query); the landing page must be a public
+    // post/Reel, otherwise (login wall, profile, foreign host) it is treated as unavailable.
+    val landing = runCatching { URI(http.resolveFinalUrl(shareUrl)) }
+        .getOrElse { error -> if (error is URISyntaxException) null else throw error }
+
+    return landing?.let { InstagramUrlPolicy.canonicalUrl(it.scheme, it.host, it.path) }
+        ?: throw ProviderContentUnavailableException(
+            providerName = "Instagram",
+            technicalDetail = "Il link di condivisione Instagram non porta a un post o Reel pubblico",
+        )
 }
 
 internal fun resolveCanonicalInstagram(
