@@ -44,6 +44,73 @@ class PinterestProviderTest {
             content.embedHtml.contains("Questo Pin Pinterest non è disponibile."),
         )
         assertTrue(content.embedHtml.contains("10000"))
+        assertTrue(content.embedHtml.contains("data-pin-width=\"large\""))
+        assertFalse(content.embedHtml.contains("id=\"caption\""))
+    }
+
+    @Test
+    fun oEmbedMetadataAddsAuthorAndEscapedCaption() {
+        val http = object : UrlConnectionHttpClient() {
+            var requestedUrl: String? = null
+
+            override fun get(url: String): Response {
+                requestedUrl = url
+                return Response(
+                    statusCode = 200,
+                    finalUrl = url,
+                    body = """{"title":"Tips <b>&</b> \"tricks\"","author_name":" Kent Brewster "}""",
+                )
+            }
+        }
+
+        val metadata = fetchPinterestMetadata(
+            "https://www.pinterest.com/pin/617415430169271912/",
+            http,
+        )
+        val content = resolveCanonicalPinterest(
+            canonicalUrl = "https://www.pinterest.com/pin/617415430169271912/",
+            metadata = metadata,
+        )
+
+        assertEquals(
+            "https://www.pinterest.com/oembed.json?url=" +
+                "https%3A%2F%2Fwww.pinterest.com%2Fpin%2F617415430169271912%2F",
+            http.requestedUrl,
+        )
+        assertEquals("Kent Brewster", content.authorName)
+        assertEquals("Tips <b>&</b> \"tricks\"", content.title)
+        assertTrue(
+            content.embedHtml.contains(
+                "<p id=\"caption\">Tips &lt;b&gt;&amp;&lt;/b&gt; &quot;tricks&quot;</p>",
+            ),
+        )
+        assertFalse(content.embedHtml.contains("<b>&</b>"))
+    }
+
+    @Test
+    fun oEmbedFailuresOrForeignRedirectsOnlyDropMetadata() {
+        fun clientReturning(statusCode: Int, finalUrl: String, body: String) =
+            object : UrlConnectionHttpClient() {
+                override fun get(url: String): Response = Response(statusCode, finalUrl, body)
+            }
+        val pin = "https://www.pinterest.com/pin/617415430169271912/"
+
+        assertNull(fetchPinterestMetadata(pin, clientReturning(404, pin, "{}")))
+        assertNull(
+            fetchPinterestMetadata(
+                pin,
+                clientReturning(200, "https://evil.example/oembed.json", """{"title":"x"}"""),
+            ),
+        )
+        assertNull(fetchPinterestMetadata(pin, clientReturning(200, pin, "not json")))
+        assertNull(
+            fetchPinterestMetadata(
+                pin,
+                object : UrlConnectionHttpClient() {
+                    override fun get(url: String): Response = throw SocketTimeoutException()
+                },
+            ),
+        )
     }
 
     @Test
