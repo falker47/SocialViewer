@@ -143,6 +143,9 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
             border-radius: 16px;
             overflow: hidden;
           }
+          html[data-sv-theme="light"] #embed > span {
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.08);
+          }
           #caption {
             margin: 14px 4px 0;
             color: var(--sv-text);
@@ -215,5 +218,6 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
           src="$PINTEREST_WIDGET_SCRIPT"
         ></script>
         """.trimIndent(),
+        cardShadow = false,
     )
 }

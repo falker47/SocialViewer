@@ -53,10 +53,23 @@ class EmbedDocumentsTest {
     }
 
     @Test
-    fun signalScriptSetsTitleOnce() {
+    fun signalScriptGuardsTitleAssignmentWithOnceFlag() {
         val script = embedSignalScript()
         assertTrue(script.contains("window.svSignal"))
-        assertTrue(script.contains("document.title = 'sv:' + state"))
+        val flag = script.indexOf("var signalled = false;")
+        val guard = script.indexOf("if (signalled) return;")
+        val mark = script.indexOf("signalled = true;")
+        val title = script.indexOf("document.title = 'sv:' + state")
+        assertTrue(flag in 0 until guard)
+        assertTrue(guard in 0 until mark)
+        assertTrue(mark in 0 until title)
+    }
+
+    @Test
+    fun pinterestShadowHugsPinOnlyNotCaption() {
+        val html = post.getValue("pinterest")
+        assertFalse(html.contains("class=\"sv-shadow\""))
+        assertTrue(Regex("""html\[data-sv-theme="light"] #embed > span \{\s+box-shadow""").containsMatchIn(html))
     }
 
     @Test
