@@ -43,6 +43,8 @@ Depending on the provider, these data may be used by that provider for content d
 
 The provider's processing is governed by its own privacy policy and terms. Social Viewer does not bypass private content, authentication requirements, age gates, removals, regional restrictions or other provider access controls.
 
+While a video loads, the player may fetch a small preview image from the provider's own image host (YouTube, TikTok, Instagram), keeps it in memory only and does not store it.
+
 ## 4. YouTube
 
 For supported YouTube links, Social Viewer uses the YouTube Data API to perform a limited public-video preflight, including the Made for Kids status required by the app's playback policy, before loading the official privacy-enhanced YouTube player. Social Viewer does not require a YouTube login or OAuth account connection.
@@ -126,6 +128,8 @@ Questi servizi possono ricevere informazioni necessarie a fornire e gestire il c
 A seconda del provider, questi dati possono essere usati dal provider per erogazione del contenuto e funzionalità dell'app, analisi, prevenzione frodi/sicurezza/conformità, pubblicità o marketing e personalizzazione. Social Viewer non gestisce direttamente SDK pubblicitari, backend di analytics, sistemi di raccomandazione o database di profili utente.
 
 Il trattamento del provider è regolato dalle rispettive informative privacy e condizioni. Social Viewer non aggira contenuti privati, autenticazione, limiti di età, rimozioni, restrizioni geografiche o altri controlli di accesso dei provider.
+
+Mentre un video si carica, il player può scaricare una piccola immagine di anteprima dall'host immagini del provider (YouTube, TikTok, Instagram), la tiene solo in memoria e non la salva.
 
 ## 4. YouTube
 
