@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,10 +41,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.falker47.socialviewer.R
 import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.ui.FocusFrameMark
+
+internal const val THUMBNAIL_VEIL_ALPHA = 0.4f
+
+/** Pill behind the label over a thumbnail: at least 4.5:1 even over a white image. */
+internal const val LOADING_LABEL_SCRIM_ALPHA = 0.55f
+
+/** The full skeleton card plus the label is about 310 dp tall; below this it would be clipped. */
+private val SKELETON_MEDIA_MIN_HEIGHT = 340.dp
+
+internal fun skeletonShowsMedia(maxHeight: Dp): Boolean = maxHeight >= SKELETON_MEDIA_MIN_HEIGHT
 
 /** The single loading visual inside the stage, before resolve and until the embed is ready. */
 @Composable
@@ -74,7 +86,7 @@ internal fun StageLoading(
                     filterQuality = FilterQuality.Low,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = THUMBNAIL_VEIL_ALPHA)))
             }
             if (animate) {
                 LinearProgressIndicator(
@@ -85,18 +97,22 @@ internal fun StageLoading(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 LoadingMark(animate)
                 Spacer(Modifier.height(20.dp))
-                LoadingLabel(label)
+                LoadingLabel(label, onImage = thumbnail != null)
             }
         }
 
-        StageKind.POST -> Box(
+        StageKind.POST -> BoxWithConstraints(
             modifier = modifier
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val showMedia = skeletonShowsMedia(maxHeight)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                SkeletonCard(Modifier.widthIn(max = 560.dp).fillMaxWidth())
+                SkeletonCard(
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                    showMedia = showMedia,
+                )
                 Spacer(Modifier.height(20.dp))
                 LoadingLabel(label)
             }
@@ -126,17 +142,24 @@ private fun LoadingMark(animate: Boolean) {
 }
 
 @Composable
-private fun LoadingLabel(text: String) {
+private fun LoadingLabel(text: String, onImage: Boolean = false) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
+        modifier = if (onImage) {
+            Modifier
+                .background(Color.Black.copy(alpha = LOADING_LABEL_SCRIM_ALPHA), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        } else {
+            Modifier
+        },
     )
 }
 
 @Composable
-private fun SkeletonCard(modifier: Modifier = Modifier) {
+private fun SkeletonCard(modifier: Modifier = Modifier, showMedia: Boolean = true) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
@@ -156,8 +179,10 @@ private fun SkeletonCard(modifier: Modifier = Modifier) {
             SkeletonLine(1f)
             SkeletonLine(0.92f)
             SkeletonLine(0.6f)
-            Spacer(Modifier.height(4.dp))
-            SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), RoundedCornerShape(8.dp))
+            if (showMedia) {
+                Spacer(Modifier.height(4.dp))
+                SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), RoundedCornerShape(8.dp))
+            }
         }
     }
 }
