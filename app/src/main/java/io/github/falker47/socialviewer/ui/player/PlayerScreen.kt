@@ -1,0 +1,185 @@
+package io.github.falker47.socialviewer.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.github.falker47.socialviewer.BuildConfig
+import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
+import io.github.falker47.socialviewer.preview.RedditPagePreview
+import io.github.falker47.socialviewer.provider.ProviderHint
+import io.github.falker47.socialviewer.provider.instagram.InstagramUrlPolicy
+import io.github.falker47.socialviewer.ui.EmbedErrorCode
+import io.github.falker47.socialviewer.ui.EmbedWebView
+import io.github.falker47.socialviewer.ui.InstagramReelQaWebView
+import io.github.falker47.socialviewer.ui.SocialViewerTheme
+import io.github.falker47.socialviewer.ui.ViewerState
+
+/** The provider's hint names the stage before resolve; the resolved content decides after. */
+internal fun playerStage(state: ViewerState, hint: ProviderHint?): StageKind? = when (state) {
+    is ViewerState.Ready -> state.content.stage
+    is ViewerState.Loading, is ViewerState.Error -> hint?.stage ?: StageKind.POST
+    ViewerState.Home, is ViewerState.XConsent -> null
+}
+
+@Composable
+internal fun PlayerScreen(
+    state: ViewerState,
+    hint: ProviderHint?,
+    darkTheme: Boolean,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenOriginal: (() -> Unit)?,
+    onLinkCopied: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val stage = playerStage(state, hint) ?: return
+    val context = LocalContext.current
+    val content = (state as? ViewerState.Ready)?.content
+    var embedReady by remember(content) { mutableStateOf(false) }
+    var stageError by remember(content) { mutableStateOf<EmbedErrorCode?>(null) }
+    val thumbnail = rememberStageThumbnail(content?.thumbnailUrl?.takeIf { stage == StageKind.VIDEO })
+    val providerName = content?.providerName ?: hint?.providerName
+    val shareUrl = shareableUrl(state)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        PlayerTopBar(
+            providerId = content?.providerId ?: hint?.providerId,
+            providerName = providerName,
+            authorName = content?.authorName,
+            onBack = onBack,
+        )
+        val stageColor = if (stage == StageKind.VIDEO) Color.Black else MaterialTheme.colorScheme.background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clipToBounds()
+                .background(stageColor),
+        ) {
+            if (content != null) {
+                // EmbedWebView fixes its background when created: new content never reuses a view.
+                key(content) {
+                    StageRenderer(
+                        content = content,
+                        darkTheme = darkTheme,
+                        onReady = { embedReady = true },
+                        onFailed = { stageError = it },
+                    )
+                }
+            }
+            val failed = state is ViewerState.Error || stageError != null
+            if (failed || !embedReady) {
+                // The VIDEO stage stays black in both themes, so what covers it reads in the dark scheme.
+                SocialViewerTheme(darkTheme = darkTheme || stage == StageKind.VIDEO) {
+                    // Opaque, so nothing under the overlay shows through or takes touches.
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = stageColor,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    ) {
+                        // A failure wins over a later ready (Instagram's error page still "finishes").
+                        val errorCopy = stageError?.let(::stageErrorCopyFor)
+                        when {
+                            state is ViewerState.Error -> StageError(
+                                title = state.title,
+                                message = state.message,
+                                onRetry = onRetry,
+                                onOpenInBrowser = onOpenOriginal,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+
+                            errorCopy != null -> StageError(
+                                title = stringResource(errorCopy.titleRes),
+                                message = stringResource(errorCopy.bodyRes),
+                                onRetry = onRetry,
+                                onOpenInBrowser = onOpenOriginal,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+
+                            else -> StageLoading(
+                                stage = stage,
+                                providerName = providerName,
+                                thumbnail = thumbnail,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (stage == StageKind.VIDEO && content?.title != null) {
+            PlayerInfoStrip(
+                title = content.title,
+                authorName = content.authorName,
+                providerName = content.providerName,
+            )
+        }
+        PlayerActionBar(
+            shareUrl = shareUrl,
+            onShare = { shareUrl?.let { shareLink(context, it) } },
+            onCopy = {
+                shareUrl?.let {
+                    copyLink(context, it)
+                    onLinkCopied()
+                }
+            },
+            onOpen = onOpenOriginal,
+        )
+    }
+}
+
+@Composable
+private fun StageRenderer(
+    content: SocialContent,
+    darkTheme: Boolean,
+    onReady: () -> Unit,
+    onFailed: (EmbedErrorCode) -> Unit,
+) {
+    // The same Reel renderer is used in release and both QA variants.
+    // Ordinary debug retains oEmbed for differential verification.
+    val firstPartyReelUrl = if (
+        BuildConfig.INSTAGRAM_REEL_FIRST_PARTY_ENABLED &&
+        content.providerId == "instagram"
+    ) {
+        InstagramUrlPolicy.mobileWebReelUrl(content.canonicalUrl)
+    } else {
+        null
+    }
+
+    if (firstPartyReelUrl != null) {
+        InstagramReelQaWebView(
+            reelWebUrl = firstPartyReelUrl,
+            modifier = Modifier.fillMaxSize(),
+            onContentReady = onReady,
+            onLoadFailed = { onFailed(EmbedErrorCode.TIMEOUT) },
+        )
+    } else if (!RedditPagePreview(content.embedHtml, content.documentBaseUrl, Modifier.fillMaxSize(), onReady)) {
+        EmbedWebView(
+            html = content.embedHtml,
+            baseUrl = content.documentBaseUrl,
+            reloadOnCookieName = content.reloadOnCookieName,
+            darkTheme = darkTheme,
+            transparentBackground = content.stage == StageKind.POST,
+            awaitsReadySignal = content.awaitsReadySignal,
+            modifier = Modifier.fillMaxSize(),
+            onContentReady = onReady,
+            onEmbedFailed = onFailed,
+        )
+    }
+}

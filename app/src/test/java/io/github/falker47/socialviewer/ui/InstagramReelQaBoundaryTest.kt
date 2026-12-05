@@ -7,7 +7,7 @@ import java.io.File
 class InstagramReelQaBoundaryTest {
     @Test
     fun firstPartyReelPageIsRestrictedToCanonicalInstagramReels() {
-        val shell = readSource("src/main/java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt")
+        val shell = readSource("src/main/java/io/github/falker47/socialviewer/ui/player/PlayerScreen.kt")
         val page = readSource("src/main/java/io/github/falker47/socialviewer/ui/InstagramReelQaWebView.kt")
 
         assertTrue(shell.contains("BuildConfig.INSTAGRAM_REEL_FIRST_PARTY_ENABLED"))

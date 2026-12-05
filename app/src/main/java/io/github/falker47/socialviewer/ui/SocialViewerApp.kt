@@ -1,24 +1,18 @@
 package io.github.falker47.socialviewer.ui
 
-import io.github.falker47.socialviewer.preview.RedditPagePreview
 import io.github.falker47.socialviewer.provider.instagram.InstagramUrlPolicy
-import io.github.falker47.socialviewer.BuildConfig
 
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,9 +26,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +52,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -110,6 +105,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -118,8 +114,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.falker47.socialviewer.R
-import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.provider.ProviderRegistry
+import io.github.falker47.socialviewer.ui.player.PlayerScreen
+import io.github.falker47.socialviewer.ui.player.shouldConfirmCopy
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
@@ -385,29 +382,44 @@ fun SocialViewerApp(
                             modifier = Modifier.padding(padding),
                         )
 
-                        is ViewerState.Loading -> LoadingScreen(
-                            modifier = Modifier.padding(padding),
-                        )
-
-                        is ViewerState.Ready -> PlayerScreen(
-                            content = current.content,
-                            onBack = { state = ViewerState.Home },
-                            onOpenOriginal = { openOriginalExternal(context, current.content.canonicalUrl) },
-                            modifier = Modifier.padding(padding),
-                        )
-
-                        is ViewerState.Error -> ErrorScreen(
-                            title = current.title,
-                            message = current.message,
-                            onBack = { state = ViewerState.Home },
-                            onRetry = current.url?.let { url ->
-                                { state = ViewerState.Loading(url) }
-                            },
-                            onOpenOriginal = current.url?.let { url ->
-                                { openOriginalExternal(context, url) }
-                            },
-                            modifier = Modifier.padding(padding),
-                        )
+                        // One branch, so the player chrome survives Loading -> Ready.
+                        is ViewerState.Loading, is ViewerState.Ready, is ViewerState.Error -> {
+                            val playerUrl = when (current) {
+                                is ViewerState.Ready -> current.content.canonicalUrl
+                                is ViewerState.Loading -> current.url
+                                else -> (current as? ViewerState.Error)?.url
+                            }
+                            val hint = remember(playerUrl) { playerUrl?.let(registry::hintFor) }
+                            // The action bar extends behind the navigation bar and pads itself.
+                            val layoutDirection = LocalLayoutDirection.current
+                            val chromePadding = PaddingValues(
+                                start = padding.calculateStartPadding(layoutDirection),
+                                top = padding.calculateTopPadding(),
+                                end = padding.calculateEndPadding(layoutDirection),
+                            )
+                            PlayerScreen(
+                                state = current,
+                                hint = hint,
+                                darkTheme = darkTheme,
+                                onBack = { state = ViewerState.Home },
+                                onRetry = {
+                                    state = playerUrl?.let { ViewerState.Loading(it) } ?: ViewerState.Home
+                                },
+                                onOpenOriginal = playerUrl?.let { url ->
+                                    { openOriginalExternal(context, url) }
+                                },
+                                onLinkCopied = {
+                                    if (shouldConfirmCopy(Build.VERSION.SDK_INT)) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                context.getString(R.string.snackbar_link_copied),
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.padding(chromePadding).consumeWindowInsets(chromePadding),
+                            )
+                        }
                     }
                 }
             }
@@ -1616,190 +1628,6 @@ private fun XConsentScreen(
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.open_original))
         }
-    }
-}
-
-@Composable
-private fun LoadingScreen(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "focus-frame")
-    val pulse by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "focus-frame-alpha",
-    )
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        FocusFrameMark(
-            modifier = Modifier.size(72.dp).graphicsLayer { alpha = pulse },
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            stringResource(R.string.loading_content),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun PlayerScreen(
-    content: SocialContent,
-    onBack: () -> Unit,
-    onOpenOriginal: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var embedReady by remember(
-        content.providerId,
-        content.canonicalUrl,
-        content.embedHtml,
-    ) {
-        mutableStateOf(false)
-    }
-    // The same Reel renderer is used in release and both QA variants.
-    // Ordinary debug retains oEmbed for differential verification.
-    val firstPartyReelUrl = if (
-        BuildConfig.INSTAGRAM_REEL_FIRST_PARTY_ENABLED &&
-        content.providerId == "instagram"
-    ) {
-        InstagramUrlPolicy.mobileWebReelUrl(content.canonicalUrl)
-    } else {
-        null
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(
-                        content.providerName,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
-                    content.authorName?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = onOpenOriginal,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                ) {
-                    Text(stringResource(R.string.original))
-                    Spacer(Modifier.size(6.dp))
-                    Icon(
-                        imageVector = Icons.Outlined.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().fillMaxHeight()
-                        .widthIn(max = 840.dp).background(Color.Black),
-                ) {
-                    if (firstPartyReelUrl != null) {
-                        InstagramReelQaWebView(
-                            reelWebUrl = firstPartyReelUrl,
-                            modifier = Modifier.fillMaxSize(),
-                            onContentReady = { embedReady = true },
-                        )
-                    } else if (!RedditPagePreview(content.embedHtml, content.documentBaseUrl, Modifier.fillMaxSize()) { embedReady = true }) {
-                        EmbedWebView(
-                            html = content.embedHtml,
-                            baseUrl = content.documentBaseUrl,
-                            reloadOnCookieName = content.reloadOnCookieName,
-                            modifier = Modifier.fillMaxSize(),
-                            onContentReady = { embedReady = true },
-                        )
-                    }
-                }
-            }
-        }
-
-        if (!embedReady) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                LoadingScreen()
-            }
-        }
-    }
-}
-
-@Composable
-private fun ErrorScreen(
-    title: String,
-    message: String,
-    onBack: () -> Unit,
-    onRetry: (() -> Unit)?,
-    onOpenOriginal: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(52.dp),
-        )
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(24.dp))
-        if (onRetry != null) {
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
-        }
-        if (onOpenOriginal != null) {
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onOpenOriginal, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.original))
-                Spacer(Modifier.size(6.dp))
-                Icon(
-                    imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_home)) }
     }
 }
 
