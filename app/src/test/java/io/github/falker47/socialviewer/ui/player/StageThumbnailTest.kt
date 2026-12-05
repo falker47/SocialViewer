@@ -27,4 +27,21 @@ class StageThumbnailTest {
         assertNull(loadStageThumbnail("http://i.ytimg.com/vi/x/hqdefault.jpg", http))
         assertNull(loadStageThumbnail("null", http))
     }
+
+    @Test
+    fun decodeIsSampledByTheLongerSide() {
+        assertEquals(32, thumbnailDecodeSampleSize(1280, 720))
+        assertEquals(32, thumbnailDecodeSampleSize(720, 1280))
+        // A very tall image would otherwise decode at full height (32 x 100000 pixels).
+        assertEquals(2048, thumbnailDecodeSampleSize(32, 100_000))
+        assertEquals(1, thumbnailDecodeSampleSize(20, 30))
+    }
+
+    @Test
+    fun outOfMemoryFallsBackSilently() {
+        val http = object : UrlConnectionHttpClient() {
+            override fun getBytes(url: String, maxBytes: Int): ByteArray? = throw OutOfMemoryError("test")
+        }
+        assertNull(loadStageThumbnail("https://i.ytimg.com/vi/x/hqdefault.jpg", http))
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.max
 
 internal const val THUMBNAIL_MAX_BYTES = 1_500_000
 
@@ -19,6 +20,9 @@ internal fun thumbnailSampleSize(sourceWidth: Int, targetWidth: Int = 32): Int {
     return sample
 }
 
+/** Sample by the longer side, so a very tall or very wide image still decodes tiny. */
+internal fun thumbnailDecodeSampleSize(width: Int, height: Int): Int = thumbnailSampleSize(max(width, height))
+
 internal fun loadStageThumbnail(url: String, http: UrlConnectionHttpClient): ImageBitmap? =
     try {
         if (!url.startsWith("https://", ignoreCase = true)) {
@@ -27,17 +31,20 @@ internal fun loadStageThumbnail(url: String, http: UrlConnectionHttpClient): Ima
             http.getBytes(url, THUMBNAIL_MAX_BYTES)?.let { bytes ->
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth <= 0) {
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                     null
                 } else {
                     val options = BitmapFactory.Options().apply {
-                        inSampleSize = thumbnailSampleSize(bounds.outWidth)
+                        inSampleSize = thumbnailDecodeSampleSize(bounds.outWidth, bounds.outHeight)
                     }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
                 }
             }
         }
     } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        // The preview is optional: any failure falls back to the plain loader (spec 7.4).
         null
     }
 
