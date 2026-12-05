@@ -82,6 +82,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -299,8 +301,15 @@ fun SocialViewerApp(
     val hint = remember(playerUrl) { playerUrl?.let(registry::hintFor) }
     val videoChrome = screen == AppScreen.Viewer && playerStage(state, hint) == StageKind.VIDEO
 
+    // The system resets the bar icons on rotation and after the player shows the bars again:
+    // a new key makes ApplySystemBars apply the theme once more. It is the only owner of the icons.
+    var barsEpoch by remember { mutableIntStateOf(0) }
+    val orientation = LocalConfiguration.current.orientation
+
     SocialViewerTheme(darkTheme = darkTheme) {
-        ApplySystemBars(context = context, darkTheme = darkTheme || videoChrome)
+        key(orientation, barsEpoch) {
+            ApplySystemBars(context = context, darkTheme = darkTheme || videoChrome)
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -413,6 +422,7 @@ fun SocialViewerApp(
                                 onOpenOriginal = playerUrl?.let { url ->
                                     { openOriginalExternal(context, url) }
                                 },
+                                onSystemBarsShown = { barsEpoch++ },
                                 onLinkCopied = {
                                     if (shouldConfirmCopy(Build.VERSION.SDK_INT)) {
                                         scope.launch {

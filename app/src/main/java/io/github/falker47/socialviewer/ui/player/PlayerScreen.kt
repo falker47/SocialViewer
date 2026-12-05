@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +74,7 @@ internal fun PlayerScreen(
     onOpenOriginal: (() -> Unit)?,
     onLinkCopied: () -> Unit,
     modifier: Modifier = Modifier,
+    onSystemBarsShown: () -> Unit = {},
 ) {
     val stage = playerStage(state, hint) ?: return
     val context = LocalContext.current
@@ -95,21 +95,13 @@ internal fun PlayerScreen(
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
-            if (immersive) controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-    // Hiding and showing the bars resets the icon appearance, and ApplySystemBars only runs on recomposition.
-    val iconsOnDark = darkTheme || stage == StageKind.VIDEO
-    LaunchedEffect(immersive, iconsOnDark) {
-        if (!immersive) {
-            val window = (context as? Activity)?.window ?: return@LaunchedEffect
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = !iconsOnDark
-                isAppearanceLightNavigationBars = !iconsOnDark
+            if (immersive) {
+                controller?.show(WindowInsetsCompat.Type.systemBars())
+                // The system may reset the icon appearance: the app re-applies its theme.
+                onSystemBarsShown()
             }
         }
     }
-
     // The VIDEO stage is black in both themes, so its chrome and overlays read in the dark scheme.
     SocialViewerTheme(darkTheme = darkTheme || stage == StageKind.VIDEO) {
         // Behind the system bars and the strips too: they sit outside the app Scaffold's theme.
