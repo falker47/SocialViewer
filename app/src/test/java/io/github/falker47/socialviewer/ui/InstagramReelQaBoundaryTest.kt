@@ -20,6 +20,8 @@ class InstagramReelQaBoundaryTest {
         assertTrue(page.contains("setAcceptThirdPartyCookies(currentWebView, false)"))
         assertTrue(page.contains("settings.setSupportMultipleWindows(false)"))
         assertTrue(page.contains("settings.mediaPlaybackRequiresUserGesture = true"))
+        assertTrue(page.contains("override fun onReceivedError("))
+        assertTrue(page.contains("onLoadFailed"))
     }
 
     @Test

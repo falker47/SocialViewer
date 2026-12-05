@@ -20,27 +20,50 @@ private const val COOKIE_POLL_INTERVAL_MS = 200L
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun EmbedWebView(
+internal fun EmbedWebView(
     html: String,
     baseUrl: String,
     reloadOnCookieName: String? = null,
+    darkTheme: Boolean = false,
+    transparentBackground: Boolean = false,
+    awaitsReadySignal: Boolean = false,
     modifier: Modifier = Modifier,
     onContentReady: () -> Unit = {},
+    onEmbedFailed: (EmbedErrorCode) -> Unit = {},
 ) {
     val context = LocalContext.current
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
-    val fullscreenController = remember(context) { EmbedFullscreenController(context) }
     val currentOnContentReady = rememberUpdatedState(onContentReady)
+    val currentOnEmbedFailed = rememberUpdatedState(onEmbedFailed)
+    val currentAwaitsReadySignal = rememberUpdatedState(awaitsReadySignal)
+    val failedDocumentKey = remember { intArrayOf(Int.MIN_VALUE) }
     val currentReloadOnCookieName = rememberUpdatedState(reloadOnCookieName)
     val cookieWatcher = remember { arrayOfNulls<Runnable>(1) }
     val cookieReloadedDocumentKey = remember { intArrayOf(Int.MIN_VALUE) }
 
     fun revealIfCurrent(view: WebView, documentKey: Int) {
         if (view.tag != documentKey || view.alpha != 0f) return
+        // A reported failure keeps the WebView hidden: the native error covers the stage.
+        if (failedDocumentKey[0] == documentKey) return
 
         view.alpha = 1f
         view.isEnabled = true
         currentOnContentReady.value.invoke()
+    }
+
+    val fullscreenController = remember(context) {
+        EmbedFullscreenController(context) { view, signal ->
+            val documentKey = view.tag as? Int
+            if (documentKey != null) {
+                when (signal) {
+                    EmbedSignal.Ready -> revealIfCurrent(view, documentKey)
+                    is EmbedSignal.Failed -> if (failedDocumentKey[0] != documentKey) {
+                        failedDocumentKey[0] = documentKey
+                        currentOnEmbedFailed.value.invoke(signal.code)
+                    }
+                }
+            }
+        }
     }
 
     AndroidView(
@@ -51,7 +74,9 @@ fun EmbedWebView(
                 webChromeClient = fullscreenController
                 alpha = 0f
                 isEnabled = false
-                setBackgroundColor(android.graphics.Color.BLACK)
+                setBackgroundColor(
+                    if (transparentBackground) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK,
+                )
 
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -82,6 +107,7 @@ fun EmbedWebView(
                     override fun onPageFinished(view: WebView, url: String) {
                         super.onPageFinished(view, url)
                         val documentKey = view.tag as? Int ?: return
+                        if (currentAwaitsReadySignal.value) return
 
                         // onPageFinished means the provider document completed, but oEmbed/widget
                         // scripts can still be committing their final transformed frame. Wait for a
@@ -102,8 +128,10 @@ fun EmbedWebView(
             }
         },
         update = { view ->
-            val documentKey = 31 * baseUrl.hashCode() + html.hashCode()
+            val themedHtml = themedEmbedHtml(html, darkTheme)
+            val documentKey = 31 * baseUrl.hashCode() + themedHtml.hashCode()
             if (view.tag != documentKey) {
+                failedDocumentKey[0] = Int.MIN_VALUE
                 fullscreenController.onHideCustomView()
                 cookieWatcher[0]?.let(view::removeCallbacks)
                 cookieWatcher[0] = null
@@ -114,7 +142,7 @@ fun EmbedWebView(
                 view.isEnabled = false
                 view.loadDataWithBaseURL(
                     baseUrl,
-                    html,
+                    themedHtml,
                     "text/html",
                     "UTF-8",
                     null,
@@ -151,7 +179,7 @@ fun EmbedWebView(
                                 view.isEnabled = false
                                 view.loadDataWithBaseURL(
                                     baseUrl,
-                                    html,
+                                    themedHtml,
                                     "text/html",
                                     "UTF-8",
                                     null,
