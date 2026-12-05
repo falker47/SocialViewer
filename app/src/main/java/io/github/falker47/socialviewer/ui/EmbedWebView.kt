@@ -32,11 +32,14 @@ internal fun EmbedWebView(
     modifier: Modifier = Modifier,
     onContentReady: () -> Unit = {},
     onEmbedFailed: (EmbedErrorCode) -> Unit = {},
+    // A document (re)starts in this WebView: new content, a theme change or the cookie reload.
+    onDocumentStarted: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val currentOnContentReady = rememberUpdatedState(onContentReady)
     val currentOnEmbedFailed = rememberUpdatedState(onEmbedFailed)
+    val currentOnDocumentStarted = rememberUpdatedState(onDocumentStarted)
     val currentAwaitsReadySignal = rememberUpdatedState(awaitsReadySignal)
     val currentEmbedHosts = rememberUpdatedState(embedHosts)
     val gate = remember { EmbedDocumentGate() }
@@ -154,6 +157,7 @@ internal fun EmbedWebView(
             val documentKey = 31 * baseUrl.hashCode() + themedHtml.hashCode()
             if (view.tag != documentKey) {
                 gate.begin(documentKey)
+                currentOnDocumentStarted.value.invoke()
                 fullscreenController.onHideCustomView()
                 cookieWatcher[0]?.let(view::removeCallbacks)
                 cookieWatcher[0] = null
@@ -198,6 +202,7 @@ internal fun EmbedWebView(
                                 // document once, now with that first-party consent cookie present.
                                 fullscreenController.onHideCustomView()
                                 gate.begin(documentKey)
+                                currentOnDocumentStarted.value.invoke()
                                 view.alpha = 0f
                                 view.isEnabled = false
                                 view.loadDataWithBaseURL(

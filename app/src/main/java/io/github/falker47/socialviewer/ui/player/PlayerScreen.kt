@@ -135,6 +135,12 @@ internal fun PlayerScreen(
                                 darkTheme = darkTheme,
                                 onReady = { embedReady = true },
                                 onFailed = { stageError = it },
+                                // A reload in place (theme change, TikTok's consent reload) shows the
+                                // loader again and drops a failure from the previous load.
+                                onDocumentStarted = {
+                                    embedReady = false
+                                    stageError = null
+                                },
                             )
                         }
                     }
@@ -207,6 +213,7 @@ private fun StageRenderer(
     darkTheme: Boolean,
     onReady: () -> Unit,
     onFailed: (EmbedErrorCode) -> Unit,
+    onDocumentStarted: () -> Unit,
 ) {
     // The same Reel renderer is used in release and both QA variants.
     // Ordinary debug retains oEmbed for differential verification.
@@ -238,6 +245,8 @@ private fun StageRenderer(
             modifier = Modifier.fillMaxSize(),
             onContentReady = onReady,
             onEmbedFailed = onFailed,
+            // Only EmbedWebView restarts documents; the Reel and Reddit paths never re-signal.
+            onDocumentStarted = onDocumentStarted,
         )
     }
 }
