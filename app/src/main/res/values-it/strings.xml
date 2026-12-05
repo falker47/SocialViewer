@@ -72,11 +72,9 @@
     <string name="x_consent_body">X può ricevere dati tecnici del dispositivo e della visualizzazione quando carichiamo un post incorporato. SocialViewer blocca i cookie di terze parti e usa dnt=true per disattivare l’uso dell’embed per personalizzazione.</string>
     <string name="x_consent_remembered">La scelta viene ricordata sul dispositivo e può essere revocata nelle impostazioni.</string>
     <string name="load_x_post">Carica post X</string>
-    <string name="open_original">Guarda sul web</string>
+    <string name="open_original">Apri nel browser</string>
     <string name="loading_content">Apertura del contenuto…</string>
-    <string name="original">Guarda sul web</string>
     <string name="retry">Riprova</string>
-    <string name="back_to_home">Torna all’inizio</string>
     <string name="error_invalid_link">Questo non sembra un link valido.</string>
     <string name="error_unsupported_service">Questo servizio non è ancora supportato.</string>
     <string name="error_title_policy_blocked">Contenuto non supportato</string>
@@ -95,5 +93,14 @@
     <string name="error_pinterest_pin_required">Questo link Pinterest non ha portato a un Pin pubblico supportato. Apri il link diretto al Pin.</string>
     <string name="error_provider_not_configured_format">%1$s non è configurato in questa build.</string>
     <string name="error_youtube_mfk">I video YouTube destinati ai bambini non vengono aperti in SocialViewer.</string>
-    <string name="instagram_reel_qa_navigation_blocked">Instagram ha tentato di lasciare il Reel selezionato. La vista QA è stata chiusa per sicurezza. Se necessario, usa Guarda sul web.</string>
+    <string name="instagram_reel_qa_navigation_blocked">Instagram ha tentato di lasciare il Reel selezionato. La vista QA è stata chiusa per sicurezza. Se necessario, usa Apri.</string>
+    <string name="action_share">Condividi</string>
+    <string name="action_copy_link">Copia link</string>
+    <string name="action_open">Apri</string>
+    <string name="snackbar_link_copied">Link copiato</string>
+    <string name="loading_from_provider">Apertura da %1$s…</string>
+    <string name="stage_error_unavailable_title">Post non disponibile</string>
+    <string name="stage_error_unavailable_body">Potrebbe essere stato eliminato o reso privato.</string>
+    <string name="stage_error_load_title">Non riesco a caricare il contenuto</string>
+    <string name="stage_error_load_body">Controlla la connessione e riprova.</string>
 </resources>

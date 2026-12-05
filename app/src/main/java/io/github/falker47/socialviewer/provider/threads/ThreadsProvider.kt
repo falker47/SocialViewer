@@ -5,6 +5,7 @@ import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -12,6 +13,9 @@ import java.nio.charset.StandardCharsets
 
 private const val THREADS_OEMBED_ENDPOINT = "https://graph.threads.com/oembed"
 private const val THREADS_DOCUMENT_BASE_URL = "https://www.threads.com/"
+
+// embed.js and the post iframe it builds from the permalink.
+private val THREADS_EMBED_HOSTS = setOf("www.threads.com", "www.threads.net")
 
 class ThreadsProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -72,44 +76,20 @@ internal fun resolveCanonicalThreads(
         authorName = json.optString("author_name").takeIf { it.isNotBlank() },
         documentBaseUrl = THREADS_DOCUMENT_BASE_URL,
         embedHtml = threadsDocument(providerHtml),
+        embedHosts = THREADS_EMBED_HOSTS,
     )
 }
 
-internal fun threadsDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+internal fun threadsDocument(providerHtml: String): String = postDocument(
+    head = """
         <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 0 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-          }
           .text-post-media {
             min-width: 0 !important;
-            width: calc(100% - 16px) !important;
+            width: 100% !important;
             max-width: 540px !important;
             margin: 0 auto !important;
           }
         </style>
-      </head>
-      <body>
-        <div id="embed">$providerHtml</div>
-      </body>
-    </html>
-""".trimIndent()
+    """.trimIndent(),
+    body = """<div id="embed">$providerHtml</div>""",
+)

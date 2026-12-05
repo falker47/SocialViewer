@@ -2,9 +2,13 @@ package io.github.falker47.socialviewer.provider.x
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.EMBED_THEME_TOKEN
+import io.github.falker47.socialviewer.provider.embedTimeoutScript
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -14,6 +18,9 @@ private const val X_OEMBED_ENDPOINT = "https://publish.x.com/oembed"
 private const val X_DOCUMENT_BASE_URL = "https://x.com/"
 private const val X_WIDGET_SCRIPT = "https://platform.x.com/widgets.js"
 private val X_OEMBED_HOSTS = setOf("publish.x.com")
+
+// widgets.js, the Tweet iframe and the Tweet data. Not syndication.twitter.com (client events).
+private val X_EMBED_HOSTS = setOf("platform.x.com", "platform.twitter.com", "cdn.syndication.twimg.com")
 
 class XProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -87,105 +94,41 @@ internal fun resolveCanonicalX(
             .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) },
         documentBaseUrl = X_DOCUMENT_BASE_URL,
         embedHtml = xDocument(providerHtml),
+        stage = StageKind.POST,
+        awaitsReadySignal = true,
+        embedHosts = X_EMBED_HOSTS,
     )
 }
 
-internal fun xDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+// widgets.js has produced the embed only once the Tweet iframe exists. The script alone is not
+// enough: it can load and still leave the raw blockquote when the Tweet itself fails.
+private const val X_EMBED_PRODUCED = "document.querySelector('#embed iframe')"
+
+internal fun xDocument(providerHtml: String): String = postDocument(
+    head = """
         <meta name="twitter:dnt" content="on" />
-        <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-            color: #fff;
-            font-family: sans-serif;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 8px 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            max-width: 720px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: center;
-            visibility: hidden;
-          }
-          #status {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            background: #000;
-            color: #fff;
-            font-size: 16px;
-            line-height: 1.4;
-          }
-        </style>
+        <meta name="twitter:widgets:theme" content="$EMBED_THEME_TOKEN" />
         <script>
-          let socialViewerXResolved = false;
-
-          function socialViewerXRendered() {
-            if (socialViewerXResolved) return;
-            const embed = document.getElementById('embed');
-            const iframe = embed && embed.querySelector('iframe');
-            if (!iframe) return;
-
-            socialViewerXResolved = true;
-            embed.style.visibility = 'visible';
-            const status = document.getElementById('status');
-            if (status) status.style.display = 'none';
-          }
-
-          function socialViewerXError() {
-            if (socialViewerXResolved) return;
-            socialViewerXResolved = true;
-            const status = document.getElementById('status');
-            if (status) {
-              status.textContent = 'Questo post X non è disponibile.';
-              status.style.display = 'flex';
-            }
-          }
-
-          window.addEventListener('DOMContentLoaded', function () {
-            const embed = document.getElementById('embed');
-            if (embed) {
-              new MutationObserver(socialViewerXRendered).observe(
-                embed,
-                { childList: true, subtree: true }
-              );
-            }
-
-            window.setTimeout(function () {
-              socialViewerXRendered();
-              if (!socialViewerXResolved) socialViewerXError();
-            }, 12000);
+          // X's documented ready queue: widgets.js runs the queued functions once loaded.
+          // 'rendered' fires when the Tweet has actually rendered, not when its iframe exists.
+          window.twttr = (function (t) {
+            t._e = t._e || [];
+            t.ready = t.ready || function (f) { t._e.push(f); };
+            return t;
+          })(window.twttr || {});
+          twttr.ready(function (t) {
+            t.events.bind('rendered', function () { svSignal('ready'); });
           });
         </script>
-      </head>
-      <body>
+        ${embedTimeoutScript(X_EMBED_PRODUCED)}
+    """.trimIndent(),
+    body = """
         <div id="embed">$providerHtml</div>
-        <div id="status">Caricamento post X…</div>
         <script
           async
           charset="utf-8"
           src="$X_WIDGET_SCRIPT"
-          onload="socialViewerXRendered()"
-          onerror="socialViewerXError()"
+          onerror="svSignal('error:script')"
         ></script>
-      </body>
-    </html>
-""".trimIndent()
+    """.trimIndent(),
+)

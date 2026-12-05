@@ -7,19 +7,22 @@ import java.io.File
 class InstagramReelQaBoundaryTest {
     @Test
     fun firstPartyReelPageIsRestrictedToCanonicalInstagramReels() {
-        val shell = readSource("src/main/java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt")
+        val shell = readSource("src/main/java/io/github/falker47/socialviewer/ui/player/PlayerScreen.kt")
         val page = readSource("src/main/java/io/github/falker47/socialviewer/ui/InstagramReelQaWebView.kt")
 
         assertTrue(shell.contains("BuildConfig.INSTAGRAM_REEL_FIRST_PARTY_ENABLED"))
         assertTrue(shell.contains("content.providerId == \"instagram\""))
         assertTrue(shell.contains("InstagramUrlPolicy.mobileWebReelUrl(content.canonicalUrl)"))
         assertTrue(shell.contains("if (firstPartyReelUrl != null)"))
+        assertTrue(shell.contains("onLoadFailed = { onFailed(EmbedErrorCode.TIMEOUT) }"))
 
         assertTrue(page.contains("request.isForMainFrame &&"))
         assertTrue(page.contains("InstagramUrlPolicy.allowsInAppReelNavigation("))
         assertTrue(page.contains("setAcceptThirdPartyCookies(currentWebView, false)"))
         assertTrue(page.contains("settings.setSupportMultipleWindows(false)"))
         assertTrue(page.contains("settings.mediaPlaybackRequiresUserGesture = true"))
+        assertTrue(page.contains("override fun onReceivedError("))
+        assertTrue(page.contains("onLoadFailed"))
     }
 
     @Test
@@ -50,8 +53,8 @@ class InstagramReelQaBoundaryTest {
                 .findAll(gradle).count() == 3,
         )
         assertTrue(gradle.contains("applicationId = \"io.github.falker47.socialviewer\""))
-        assertTrue(gradle.contains("versionCode = 11"))
-        assertTrue(gradle.contains("versionName = \"0.1.10\""))
+        assertTrue(gradle.contains("versionCode = 14"))
+        assertTrue(gradle.contains("versionName = \"0.1.13\""))
         val releaseBlock = gradle.substringAfter("    buildTypes {").substringBefore("        // Release-optimized diagnostics")
         assertTrue(releaseBlock.contains("buildConfigField(\"boolean\", \"INSTAGRAM_REEL_FIRST_PARTY_ENABLED\", \"true\")"))
         assertTrue(workflow.contains("assemblePlayQa"))

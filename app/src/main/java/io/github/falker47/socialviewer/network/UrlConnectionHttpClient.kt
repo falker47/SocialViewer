@@ -48,6 +48,32 @@ open class UrlConnectionHttpClient {
         }
     }
 
+    /**
+     * Fetches a binary body, giving up (null) on a non-2xx status or when the body
+     * is larger than [maxBytes], whether declared by Content-Length or only seen
+     * while streaming.
+     */
+    open fun getBytes(url: String, maxBytes: Int): ByteArray? {
+        val connection = open(url = url, followRedirects = true)
+        return try {
+            if (connection.responseCode !in 200..299) return null
+            if (connection.contentLengthLong > maxBytes) return null
+            connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (out.size() + read > maxBytes) return null
+                    out.write(buffer, 0, read)
+                }
+                out.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun open(
         url: String,
         followRedirects: Boolean,

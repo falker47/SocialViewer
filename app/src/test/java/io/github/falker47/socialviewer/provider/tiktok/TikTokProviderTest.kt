@@ -1,5 +1,6 @@
 package io.github.falker47.socialviewer.provider.tiktok
 
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +11,14 @@ class TikTokProviderTest {
         assertTrue(TikTokUrlPolicy.supports("https", "www.tiktok.com"))
         assertTrue(TikTokUrlPolicy.supports("https", "vm.tiktok.com"))
         assertTrue(TikTokUrlPolicy.supports("https", "vt.tiktok.com"))
+    }
+
+    @Test
+    fun tiktokShareUrlStripsQueryAndFragment() {
+        assertEquals(
+            "https://www.tiktok.com/@a/video/1",
+            tiktokShareUrl("https://www.tiktok.com/@a/video/1?_r=1&_t=x&web_id=9#c"),
+        )
     }
 
     @Test

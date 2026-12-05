@@ -1,5 +1,7 @@
 package io.github.falker47.socialviewer.provider.bluesky
 
+import org.junit.Assert.assertNull
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import org.junit.Assert.assertEquals
@@ -30,9 +32,14 @@ class BlueskyProviderTest {
         )
         assertEquals("https://bsky.app/", content.documentBaseUrl)
         assertEquals("Bluesky (@bsky.app)", content.authorName)
+        assertEquals(StageKind.POST, content.stage)
+        assertNull(content.thumbnailUrl)
+        assertEquals(content.canonicalUrl, content.shareUrl)
+        assertTrue(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("bluesky-embed"))
         assertTrue(content.embedHtml.contains("https://embed.bsky.app/static/embed.js"))
-        assertTrue(content.embedHtml.contains("Questo post Bluesky non è disponibile."))
+        assertTrue(content.embedHtml.contains("svSignal('error:timeout')"))
+        assertEquals(setOf("embed.bsky.app", "public.api.bsky.app"), content.embedHosts)
 
         val requestUrl = http.requestedUrl.orEmpty()
         assertTrue(requestUrl.startsWith("https://embed.bsky.app/oembed?url="))

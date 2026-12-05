@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
 import android.webkit.WebChromeClient
+import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
@@ -17,7 +18,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /** Hosts the provider's custom view without reparenting or reloading its WebView. */
-internal class EmbedFullscreenController(private val context: Context) : WebChromeClient(), AutoCloseable {
+internal class EmbedFullscreenController @JvmOverloads constructor(
+    private val context: Context,
+    private val onSignal: (WebView, EmbedSignal) -> Unit = { _, _ -> },
+) : WebChromeClient(), AutoCloseable {
     private data class Session(
         val dialog: ComponentDialog,
         val playerHost: FrameLayout,
@@ -85,6 +89,11 @@ internal class EmbedFullscreenController(private val context: Context) : WebChro
             // The host may have been destroyed between the callback and window attachment.
             finishSession(current)
         }
+    }
+
+    override fun onReceivedTitle(view: WebView, title: String?) {
+        super.onReceivedTitle(view, title)
+        parseEmbedSignal(title)?.let { onSignal(view, it) }
     }
 
     override fun onHideCustomView() {

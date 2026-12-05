@@ -38,9 +38,46 @@ class UrlConnectionHttpClientTest {
         assertEquals("Service unavailable", response.body)
     }
 
+    @Test
+    fun getBytesReturnsBodyUnderCap() = withServer { b ->
+        assertEquals(10, UrlConnectionHttpClient().getBytes("$b/small", 1000)!!.size)
+    }
+
+    @Test
+    fun getBytesRejectsDeclaredOversize() = withServer { b ->
+        assertNull(UrlConnectionHttpClient().getBytes("$b/big", 1000))
+    }
+
+    @Test
+    fun getBytesStopsChunkedBodyAtCap() = withServer { b ->
+        assertNull(UrlConnectionHttpClient().getBytes("$b/chunked", 1000))
+    }
+
+    @Test
+    fun getBytesReturnsNullOnHttpError() = withServer { b ->
+        assertNull(UrlConnectionHttpClient().getBytes("$b/error", 1000))
+    }
+
     private fun withServer(block: (String) -> Unit) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
+            when (exchange.requestURI.path) {
+                "/small" -> {
+                    exchange.sendResponseHeaders(200, 10)
+                    exchange.responseBody.use { it.write(ByteArray(10)) }
+                    return@createContext
+                }
+                "/big" -> {
+                    exchange.sendResponseHeaders(200, 2000)
+                    exchange.responseBody.use { it.write(ByteArray(2000)) }
+                    return@createContext
+                }
+                "/chunked" -> {
+                    exchange.sendResponseHeaders(200, 0)
+                    exchange.responseBody.use { it.write(ByteArray(2000)) }
+                    return@createContext
+                }
+            }
             val status = when (exchange.requestURI.path) {
                 "/short" -> {
                     exchange.responseHeaders.add("Location", "/pin/123/")

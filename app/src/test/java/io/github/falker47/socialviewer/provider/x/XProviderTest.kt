@@ -1,5 +1,7 @@
 package io.github.falker47.socialviewer.provider.x
 
+import org.junit.Assert.assertNull
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import org.junit.Assert.assertEquals
@@ -30,10 +32,15 @@ class XProviderTest {
         )
         assertEquals("https://x.com/", content.documentBaseUrl)
         assertEquals("US Dept of Interior", content.authorName)
+        assertEquals(StageKind.POST, content.stage)
+        assertNull(content.thumbnailUrl)
+        assertEquals(content.canonicalUrl, content.shareUrl)
+        assertTrue(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("twitter-tweet"))
         assertTrue(content.embedHtml.contains("https://platform.x.com/widgets.js"))
         assertTrue(content.embedHtml.contains("""name="twitter:dnt" content="on""""))
-        assertTrue(content.embedHtml.contains("Questo post X non è disponibile."))
+        assertTrue(content.embedHtml.contains("svSignal('error:script')"))
+        assertEquals(setOf("platform.x.com", "platform.twitter.com", "cdn.syndication.twimg.com"), content.embedHosts)
 
         val requestUrl = http.requestedUrl.orEmpty()
         assertTrue(requestUrl.startsWith("https://publish.x.com/oembed?url="))

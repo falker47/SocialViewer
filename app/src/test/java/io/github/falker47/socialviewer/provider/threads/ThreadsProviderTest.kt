@@ -30,6 +30,7 @@ class ThreadsProviderTest {
         assertEquals("alice", content.authorName)
         assertTrue(content.embedHtml.contains("text-post-media"))
         assertTrue(content.embedHtml.contains("https://www.threads.com/embed.js"))
+        assertEquals(setOf("www.threads.com", "www.threads.net"), content.embedHosts)
         assertTrue(
             http.requestedUrl.orEmpty()
                 .startsWith("https://graph.threads.com/oembed?url="),

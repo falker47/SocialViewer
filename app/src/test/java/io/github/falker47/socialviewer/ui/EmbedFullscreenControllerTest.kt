@@ -46,6 +46,15 @@ class EmbedFullscreenControllerTest {
             .also { client = it }
     }
 
+    @Test fun titleSignalsReachTheCallbackAndOthersDoNot() {
+        val seen = mutableListOf<EmbedSignal>()
+        val chrome = EmbedFullscreenController(activity) { _, s -> seen += s }
+        client = chrome
+        val view = android.webkit.WebView(activity)
+        chrome.onReceivedTitle(view, "Some page"); chrome.onReceivedTitle(view, "sv:ready")
+        assertEquals(listOf<EmbedSignal>(EmbedSignal.Ready), seen)
+    }
+
     @Test fun showsCustomViewInFullscreenAndRestoresOnHide() {
         val chrome = newClient()
         val view = View(activity)

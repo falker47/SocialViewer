@@ -2,9 +2,13 @@ package io.github.falker47.socialviewer.provider.bluesky
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.EMBED_THEME_TOKEN
+import io.github.falker47.socialviewer.provider.embedTimeoutScript
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -13,6 +17,16 @@ import java.nio.charset.StandardCharsets
 private const val BLUESKY_OEMBED_ENDPOINT = "https://embed.bsky.app/oembed"
 private const val BLUESKY_DOCUMENT_BASE_URL = "https://bsky.app/"
 private val BLUESKY_OEMBED_HOSTS = setOf("embed.bsky.app")
+
+// embed.js and the embed iframe, plus the public API the iframe reads the post from.
+private val BLUESKY_EMBED_HOSTS = setOf("embed.bsky.app", "public.api.bsky.app")
+
+// Ready after the embed iframe has loaded when its height message never arrives.
+private const val BLUESKY_LOAD_FALLBACK_MS = 3_000
+
+// embed.js has produced the embed: its iframe exists, or the script ran (it defines
+// window.bluesky; the document does not).
+private const val BLUESKY_EMBED_PRODUCED = "document.querySelector('#embed iframe') || window.bluesky"
 
 class BlueskyProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -90,98 +104,50 @@ internal fun resolveCanonicalBluesky(
             .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) },
         documentBaseUrl = BLUESKY_DOCUMENT_BASE_URL,
         embedHtml = blueskyDocument(providerHtml),
+        stage = StageKind.POST,
+        awaitsReadySignal = true,
+        embedHosts = BLUESKY_EMBED_HOSTS,
     )
 }
 
-internal fun blueskyDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-        <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-            color: #fff;
-            font-family: sans-serif;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 8px 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            max-width: 720px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: center;
-            visibility: hidden;
-          }
-          #status {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            background: #000;
-            color: #fff;
-            font-size: 16px;
-            line-height: 1.4;
-          }
-        </style>
-        <script>
-          let socialViewerBlueskyResolved = false;
-
-          function socialViewerBlueskyRendered() {
-            if (socialViewerBlueskyResolved) return;
-            const embed = document.getElementById('embed');
-            const iframe = embed && embed.querySelector('iframe');
-            if (!iframe) return;
-
-            socialViewerBlueskyResolved = true;
-            embed.style.visibility = 'visible';
-            const status = document.getElementById('status');
-            if (status) status.style.display = 'none';
-          }
-
-          function socialViewerBlueskyError() {
-            if (socialViewerBlueskyResolved) return;
-            socialViewerBlueskyResolved = true;
-            const status = document.getElementById('status');
-            if (status) {
-              status.textContent = 'Questo post Bluesky non è disponibile.';
-              status.style.display = 'flex';
-            }
-          }
-
-          window.addEventListener('DOMContentLoaded', function () {
-            const embed = document.getElementById('embed');
-            if (embed) {
-              new MutationObserver(socialViewerBlueskyRendered).observe(
-                embed,
-                { childList: true, subtree: true }
-              );
-            }
-
-            socialViewerBlueskyRendered();
-            window.setTimeout(function () {
-              socialViewerBlueskyRendered();
-              if (!socialViewerBlueskyResolved) socialViewerBlueskyError();
-            }, 12000);
-          });
-        </script>
-      </head>
-      <body>
-        <div id="embed">$providerHtml</div>
-        <div id="status">Caricamento post Bluesky…</div>
-      </body>
-    </html>
-""".trimIndent()
+internal fun blueskyDocument(providerHtml: String): String {
+    val themed = providerHtml.replaceFirst(
+        "<blockquote",
+        "<blockquote data-bluesky-embed-color-mode=\"$EMBED_THEME_TOKEN\"",
+    )
+    return postDocument(
+        head = """
+            <script>
+              // Bluesky's embed has no documented render event. Its iframe posts its height (the
+              // message embed.js resizes it with) once the post has rendered, or its own "Post not
+              // found" card when offline; the native check sees that connectivity error first.
+              window.addEventListener('message', function (event) {
+                if (event.origin === 'https://embed.bsky.app' && event.data && event.data.height) {
+                  svSignal('ready');
+                }
+              });
+            </script>
+            ${embedTimeoutScript(BLUESKY_EMBED_PRODUCED)}
+        """.trimIndent(),
+        body = """
+            <div id="embed">$themed</div>
+            <script>
+              // Late fallback after the iframe has loaded, in case the height message changes.
+              (function () {
+                const embed = document.getElementById('embed');
+                let watched = false;
+                function watch() {
+                  const iframe = !watched && embed.querySelector('iframe');
+                  if (!iframe) return;
+                  watched = true;
+                  iframe.addEventListener('load', function () {
+                    window.setTimeout(function () { svSignal('ready'); }, $BLUESKY_LOAD_FALLBACK_MS);
+                  });
+                }
+                new MutationObserver(watch).observe(embed, { childList: true, subtree: true });
+                watch();
+              })();
+            </script>
+        """.trimIndent(),
+    )
+}
