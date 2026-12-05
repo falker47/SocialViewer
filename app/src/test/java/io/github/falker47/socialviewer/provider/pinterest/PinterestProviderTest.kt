@@ -118,6 +118,30 @@ class PinterestProviderTest {
     }
 
     @Test
+    fun oEmbedNotFoundAnswerMeansThePinIsUnavailable() {
+        fun clientReturning(statusCode: Int, finalUrl: String, body: String) =
+            object : UrlConnectionHttpClient() {
+                override fun get(url: String): Response = Response(statusCode, finalUrl, body)
+            }
+        val pin = "https://www.pinterest.com/pin/1/"
+        val oEmbed = "https://www.pinterest.com/oembed.json?url=x"
+        // What Pinterest answers today for /pin/1/, /pin/999999999999999999/ and /pin/1234567890123/.
+        val notFound = """{"error":"Url was not found: https://www.pinterest.com/pin/1/"}"""
+
+        for (status in listOf(400, 404)) {
+            val error = assertThrows(PinterestPinUnavailableException::class.java) {
+                fetchPinterestMetadata(pin, clientReturning(status, oEmbed, notFound))
+            }
+            assertNull(error.cause)
+        }
+
+        // Anything else still only drops the caption.
+        assertNull(fetchPinterestMetadata(pin, clientReturning(400, oEmbed, "Bad Request")))
+        assertNull(fetchPinterestMetadata(pin, clientReturning(500, oEmbed, notFound)))
+        assertNull(fetchPinterestMetadata(pin, clientReturning(400, "https://evil.example/oembed.json", notFound)))
+    }
+
+    @Test
     fun directPinCanonicalizationDoesNotNeedRedirectResolution() {
         val http = FakeHttpClient(finalUrl = "https://example.com/should-not-be-used")
 

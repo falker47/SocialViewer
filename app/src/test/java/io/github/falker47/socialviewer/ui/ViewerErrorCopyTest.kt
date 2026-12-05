@@ -9,6 +9,7 @@ import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
 import io.github.falker47.socialviewer.provider.ProviderPolicyBlockedException
 import io.github.falker47.socialviewer.provider.UnsupportedProviderException
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
+import io.github.falker47.socialviewer.provider.pinterest.PinterestPinUnavailableException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -145,6 +146,15 @@ class ViewerErrorCopyTest {
                 expectedArgs = emptyList(),
                 english = "This Pinterest link did not lead to a supported public Pin. Open a direct link to the Pin.",
                 italian = "Questo link Pinterest non ha portato a un Pin pubblico supportato. Apri il link diretto al Pin.",
+            ),
+            MessageCase(
+                error = PinterestPinUnavailableException(),
+                titleRes = R.string.stage_error_unavailable_title,
+                messageRes = R.string.stage_error_unavailable_body,
+                resourceName = "stage_error_unavailable_body",
+                expectedArgs = emptyList(),
+                english = "It may have been deleted or made private.",
+                italian = "Potrebbe essere stato eliminato o reso privato.",
             ),
             MessageCase(
                 error = UnsupportedProviderException("https://example.org/private-link-token"),

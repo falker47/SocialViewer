@@ -9,6 +9,7 @@ import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
 import io.github.falker47.socialviewer.provider.ProviderPolicyBlockedException
 import io.github.falker47.socialviewer.provider.UnsupportedProviderException
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
+import io.github.falker47.socialviewer.provider.pinterest.PinterestPinUnavailableException
 import java.io.IOException
 import java.net.SocketTimeoutException
 
@@ -56,6 +57,12 @@ internal fun viewerErrorCopyFor(error: Throwable): ViewerErrorCopy =
         is PinterestPinRequiredException -> ViewerErrorCopy(
             titleRes = R.string.error_title_unsupported_link,
             messageRes = R.string.error_pinterest_pin_required,
+        )
+
+        // Same copy as the in-stage "unavailable" error (spec 7.6).
+        is PinterestPinUnavailableException -> ViewerErrorCopy(
+            titleRes = R.string.stage_error_unavailable_title,
+            messageRes = R.string.stage_error_unavailable_body,
         )
 
         is ProviderPolicyBlockedException -> ViewerErrorCopy(

@@ -86,25 +86,35 @@ internal data class PinterestMetadata(
 
 /**
  * Best-effort title/author from Pinterest's public oEmbed endpoint.
- * The official widget still renders the Pin; any failure only drops the caption.
+ * The official widget still renders the Pin; any failure only drops the caption, except
+ * Pinterest's own "Url was not found" answer, which means the Pin is unavailable: pinit.js
+ * leaves such a Pin unrendered without calling its data-pin-error hook.
  */
 internal fun fetchPinterestMetadata(
     canonicalUrl: String,
     http: UrlConnectionHttpClient,
-): PinterestMetadata? = runCatching {
-    val encodedUrl = URLEncoder.encode(canonicalUrl, StandardCharsets.UTF_8.name())
-    val response = http.get("$PINTEREST_OEMBED_ENDPOINT?url=$encodedUrl")
-    if (response.statusCode !in 200..299) return null
+): PinterestMetadata? {
+    val response = runCatching {
+        val encodedUrl = URLEncoder.encode(canonicalUrl, StandardCharsets.UTF_8.name())
+        http.get("$PINTEREST_OEMBED_ENDPOINT?url=$encodedUrl")
+    }.getOrNull() ?: return null
 
-    val responseHost = URI(response.finalUrl).host?.lowercase() ?: return null
+    val responseHost = runCatching { URI(response.finalUrl).host?.lowercase() }.getOrNull() ?: return null
     if (responseHost != "pinterest.com" && !responseHost.endsWith(".pinterest.com")) return null
 
-    val json = JSONObject(response.body)
-    PinterestMetadata(
+    val json = runCatching { JSONObject(response.body) }.getOrNull()
+    if (response.statusCode in setOf(400, 404) &&
+        json?.optString("error")?.startsWith("Url was not found") == true
+    ) {
+        throw PinterestPinUnavailableException()
+    }
+    if (response.statusCode !in 200..299 || json == null) return null
+
+    return PinterestMetadata(
         title = json.optString("title").trim().takeIf { it.isNotBlank() },
         authorName = json.optString("author_name").trim().takeIf { it.isNotBlank() },
     )
-}.getOrNull()
+}
 
 internal fun resolveCanonicalPinterest(
     canonicalUrl: String,
