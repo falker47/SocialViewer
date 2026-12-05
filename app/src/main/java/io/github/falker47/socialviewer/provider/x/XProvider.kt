@@ -100,6 +100,11 @@ internal fun resolveCanonicalX(
     )
 }
 
+// widgets.js has produced the embed: its iframe exists, or the script ran (the queue stub
+// above defines no `widgets`).
+private const val X_EMBED_PRODUCED =
+    "document.querySelector('#embed iframe') || (window.twttr && window.twttr.widgets)"
+
 internal fun xDocument(providerHtml: String): String = postDocument(
     head = """
         <meta name="twitter:dnt" content="on" />
@@ -116,7 +121,7 @@ internal fun xDocument(providerHtml: String): String = postDocument(
             t.events.bind('rendered', function () { svSignal('ready'); });
           });
         </script>
-        ${embedTimeoutScript()}
+        ${embedTimeoutScript(X_EMBED_PRODUCED)}
     """.trimIndent(),
     body = """
         <div id="embed">$providerHtml</div>

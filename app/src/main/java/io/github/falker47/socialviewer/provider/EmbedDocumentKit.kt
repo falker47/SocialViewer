@@ -30,13 +30,18 @@ internal fun embedSignalScript(): String = """
 internal const val EMBED_DOCUMENT_TIMEOUT_MS = 10_000
 
 /**
- * Reports `error:timeout` when the document has not signalled in time. svSignal keeps the
- * first call, so this is a no-op after `ready` or another error.
+ * Decides a document that has not signalled in time. [embedProduced] is a JS expression that is
+ * truthy when the provider produced its embed. Ruling R11: a produced embed is revealed, so a
+ * slow but good post never shows a false error (lost connectivity is reported natively by
+ * EmbedWebView); `error:timeout` means no embed at all. svSignal keeps the first call, so this
+ * is a no-op after `ready` or another error.
  */
-internal fun embedTimeoutScript(): String = """
+internal fun embedTimeoutScript(embedProduced: String): String = """
     <script>
       window.addEventListener('DOMContentLoaded', function () {
-        window.setTimeout(function () { svSignal('error:timeout'); }, $EMBED_DOCUMENT_TIMEOUT_MS);
+        window.setTimeout(function () {
+          if ($embedProduced) { svSignal('ready'); } else { svSignal('error:timeout'); }
+        }, $EMBED_DOCUMENT_TIMEOUT_MS);
       });
     </script>
 """.trimIndent()

@@ -66,14 +66,16 @@ class EmbedDocumentsTest {
     }
 
     @Test
-    fun blueskyTreatsAnOfflineDeviceAsALoadFailureBeforeReady() {
+    fun blueskyReadyComesFromTheEmbedNotFromAnInertOfflineCheck() {
         val html = post.getValue("bluesky")
-        assertTrue(html.contains("window.addEventListener('offline', function () { svSignal('error:timeout'); });"))
-        assertTrue(html.contains("if (navigator.onLine === false) { svSignal('error:timeout'); return; }"))
+        // Without ACCESS_NETWORK_STATE, WebView keeps navigator.onLine true and never fires
+        // 'offline'; lost connectivity is reported natively (onReceivedError on embed hosts).
+        assertFalse(html.contains("navigator.onLine"))
+        assertFalse(html.contains("'offline'"))
         // Ready waits for the iframe's rendered-height message, not for the iframe to exist.
         assertTrue(html.contains("event.origin === 'https://embed.bsky.app' && event.data && event.data.height"))
         // A late fallback after the iframe load keeps a good embed from timing out.
-        assertTrue(html.contains("window.setTimeout(socialViewerBlueskyReady, 3000);"))
+        assertTrue(html.contains("window.setTimeout(function () { svSignal('ready'); }, 3000);"))
         assertFalse("ready on iframe presence", html.contains("socialViewerBlueskyRendered"))
     }
 
@@ -82,9 +84,38 @@ class EmbedDocumentsTest {
         assertTrue(EMBED_REVEAL_FALLBACK_MS - EMBED_DOCUMENT_TIMEOUT_MS >= 3_000)
         listOf("x", "bluesky", "pinterest").forEach { id ->
             val html = post.getValue(id)
-            assertTrue(id, html.contains("svSignal('error:timeout'); }, $EMBED_DOCUMENT_TIMEOUT_MS);"))
+            assertTrue(id, html.contains("else { svSignal('error:timeout'); }"))
+            assertTrue(id, html.contains("}, $EMBED_DOCUMENT_TIMEOUT_MS);"))
             assertFalse(id, html.contains("12000"))
         }
+    }
+
+    @Test
+    fun timeoutRevealsAProducedEmbedAndFailsOnlyWithoutOne() {
+        // Ruling R11: a slow but good post is revealed at the timeout. error:timeout means no
+        // embed at all: no iframe, and the widget script never ran.
+        assertTrue(
+            post.getValue("x").contains(
+                "if (document.querySelector('#embed iframe') || (window.twttr && window.twttr.widgets)) " +
+                    "{ svSignal('ready'); } else { svSignal('error:timeout'); }",
+            ),
+        )
+        assertTrue(
+            post.getValue("bluesky").contains(
+                "if (document.querySelector('#embed iframe') || window.bluesky) " +
+                    "{ svSignal('ready'); } else { svSignal('error:timeout'); }",
+            ),
+        )
+        // Pinterest renders no iframe and a Pin it cannot show renders nothing: only the rendered
+        // Pin counts, so a missing Pin is never revealed as a blank stage.
+        assertTrue(
+            post.getValue("pinterest").contains(
+                "if (document.querySelector('#embed > span')) { svSignal('ready'); } else { svSignal('error:timeout'); }",
+            ),
+        )
+        // Only the providers' own scripts define these globals (widgets.js, embed.js).
+        assertFalse(post.getValue("x").contains("widgets ="))
+        assertFalse(post.getValue("bluesky").contains("window.bluesky ="))
     }
 
     @Test

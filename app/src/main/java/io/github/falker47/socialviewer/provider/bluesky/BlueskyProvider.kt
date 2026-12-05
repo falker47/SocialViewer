@@ -24,6 +24,10 @@ private val BLUESKY_EMBED_HOSTS = setOf("embed.bsky.app", "public.api.bsky.app")
 // Ready after the embed iframe has loaded when its height message never arrives.
 private const val BLUESKY_LOAD_FALLBACK_MS = 3_000
 
+// embed.js has produced the embed: its iframe exists, or the script ran (it defines
+// window.bluesky; the document does not).
+private const val BLUESKY_EMBED_PRODUCED = "document.querySelector('#embed iframe') || window.bluesky"
+
 class BlueskyProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
 ) : SocialProvider {
@@ -117,21 +121,13 @@ internal fun blueskyDocument(providerHtml: String): String {
               // Bluesky's embed has no documented render event. Its iframe posts its height (the
               // message embed.js resizes it with) once the post has rendered, or its own "Post not
               // found" card when offline; the native check sees that connectivity error first.
-              function socialViewerBlueskyReady() {
-                if (navigator.onLine === false) { svSignal('error:timeout'); return; }
-                svSignal('ready');
-              }
               window.addEventListener('message', function (event) {
                 if (event.origin === 'https://embed.bsky.app' && event.data && event.data.height) {
-                  socialViewerBlueskyReady();
+                  svSignal('ready');
                 }
               });
-              window.addEventListener('offline', function () { svSignal('error:timeout'); });
-              window.addEventListener('DOMContentLoaded', function () {
-                if (navigator.onLine === false) svSignal('error:timeout');
-              });
             </script>
-            ${embedTimeoutScript()}
+            ${embedTimeoutScript(BLUESKY_EMBED_PRODUCED)}
         """.trimIndent(),
         body = """
             <div id="embed">$themed</div>
@@ -145,7 +141,7 @@ internal fun blueskyDocument(providerHtml: String): String {
                   if (!iframe) return;
                   watched = true;
                   iframe.addEventListener('load', function () {
-                    window.setTimeout(socialViewerBlueskyReady, $BLUESKY_LOAD_FALLBACK_MS);
+                    window.setTimeout(function () { svSignal('ready'); }, $BLUESKY_LOAD_FALLBACK_MS);
                   });
                 }
                 new MutationObserver(watch).observe(embed, { childList: true, subtree: true });

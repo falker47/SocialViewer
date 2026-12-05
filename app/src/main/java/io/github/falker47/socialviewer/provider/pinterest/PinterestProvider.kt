@@ -147,6 +147,10 @@ private fun escapeHtml(value: String): String =
         }
     }
 
+// Only a rendered Pin counts: Pinterest uses no iframe, and for a Pin it cannot show pinit.js
+// runs but renders nothing, which must not be revealed as a blank stage.
+private const val PINTEREST_EMBED_PRODUCED = "document.querySelector('#embed > span')"
+
 internal fun pinterestDocument(canonicalUrl: String, title: String? = null): String {
     val caption = title?.let { "<p id=\"caption\">${escapeHtml(it)}</p>" }.orEmpty()
     return postDocument(
@@ -207,7 +211,7 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
             socialViewerPinterestRendered();
           });
         </script>
-        ${embedTimeoutScript()}
+        ${embedTimeoutScript(PINTEREST_EMBED_PRODUCED)}
         """.trimIndent(),
         body = """
         <div id="embed">

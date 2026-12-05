@@ -228,7 +228,8 @@ internal fun EmbedWebView(
 
                 // Safety fallback: when neither a signal nor onPageFinished arrives, reveal the
                 // provider's own UI rather than leave the native loader stuck. X, Bluesky and
-                // Pinterest report error:timeout (EMBED_DOCUMENT_TIMEOUT_MS) before this fires.
+                // Pinterest decide at EMBED_DOCUMENT_TIMEOUT_MS, before this fires: ready when
+                // their embed was produced, error:timeout when it was not (ruling R11).
                 view.postDelayed(
                     { revealIfCurrent(view, documentKey) },
                     EMBED_REVEAL_FALLBACK_MS,
