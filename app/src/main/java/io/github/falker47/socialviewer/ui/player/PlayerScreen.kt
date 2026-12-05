@@ -1,6 +1,8 @@
 package io.github.falker47.socialviewer.ui.player
 
 import androidx.compose.foundation.background
+import android.app.Activity
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.github.falker47.socialviewer.BuildConfig
 import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.domain.StageKind
@@ -53,6 +61,10 @@ internal fun stageOverlay(state: ViewerState, embedReady: Boolean, stageError: E
         else -> StageOverlay.Loader
     }
 
+/** Landscape on a ready VIDEO stage hides every bar so the player fills the screen. */
+internal fun isImmersive(landscape: Boolean, state: ViewerState, stage: StageKind?, stageFailed: Boolean): Boolean =
+    landscape && stage == StageKind.VIDEO && state is ViewerState.Ready && !stageFailed
+
 @Composable
 internal fun PlayerScreen(
     state: ViewerState,
@@ -72,92 +84,128 @@ internal fun PlayerScreen(
     val thumbnail = rememberStageThumbnail(content?.thumbnailUrl?.takeIf { stage == StageKind.VIDEO })
     val providerName = content?.providerName ?: hint?.providerName
     val shareUrl = shareableUrl(state)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val immersive = isImmersive(landscape, state, stage, stageFailed = stageError != null)
 
-    Column(modifier = modifier.fillMaxSize()) {
-        PlayerTopBar(
-            providerId = content?.providerId ?: hint?.providerId,
-            providerName = providerName,
-            authorName = content?.authorName,
-            onBack = onBack,
-        )
-        val stageColor = if (stage == StageKind.VIDEO) Color.Black else MaterialTheme.colorScheme.background
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clipToBounds()
-                .background(stageColor),
+    DisposableEffect(immersive) {
+        val window = (context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (immersive && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (immersive) controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    // Hiding and showing the bars resets the icon appearance, and ApplySystemBars only runs on recomposition.
+    val iconsOnDark = darkTheme || stage == StageKind.VIDEO
+    LaunchedEffect(immersive, iconsOnDark) {
+        if (!immersive) {
+            val window = (context as? Activity)?.window ?: return@LaunchedEffect
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !iconsOnDark
+                isAppearanceLightNavigationBars = !iconsOnDark
+            }
+        }
+    }
+
+    // The VIDEO stage is black in both themes, so its chrome and overlays read in the dark scheme.
+    SocialViewerTheme(darkTheme = darkTheme || stage == StageKind.VIDEO) {
+        // Behind the system bars and the strips too: they sit outside the app Scaffold's theme.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
-            if (content != null) {
-                // EmbedWebView fixes its background when created: new content never reuses a view.
-                key(content) {
-                    StageRenderer(
-                        content = content,
-                        darkTheme = darkTheme,
-                        onReady = { embedReady = true },
-                        onFailed = { stageError = it },
+            Column(modifier = modifier.fillMaxSize()) {
+                if (!immersive) {
+                    PlayerTopBar(
+                        providerId = content?.providerId ?: hint?.providerId,
+                        providerName = providerName,
+                        authorName = content?.authorName,
+                        onBack = onBack,
                     )
                 }
-            }
-            val overlay = stageOverlay(state, embedReady, stageError)
-            if (overlay != null) {
-                // The VIDEO stage stays black in both themes, so what covers it reads in the dark scheme.
-                SocialViewerTheme(darkTheme = darkTheme || stage == StageKind.VIDEO) {
-                    // Opaque, so nothing under the overlay shows through or takes touches.
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = stageColor,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                    ) {
-                        when (overlay) {
-                            is StageOverlay.ResolveFailed -> StageError(
-                                title = overlay.title,
-                                message = overlay.message,
-                                onRetry = onRetry,
-                                onOpenInBrowser = onOpenOriginal,
-                                modifier = Modifier.fillMaxSize(),
+                val stageColor = if (stage == StageKind.VIDEO) Color.Black else MaterialTheme.colorScheme.background
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clipToBounds()
+                        .background(stageColor),
+                ) {
+                    if (content != null) {
+                        // EmbedWebView fixes its background when created: new content never reuses a view.
+                        key(content) {
+                            StageRenderer(
+                                content = content,
+                                darkTheme = darkTheme,
+                                onReady = { embedReady = true },
+                                onFailed = { stageError = it },
                             )
-
-                            is StageOverlay.EmbedFailed -> {
-                                val errorCopy = stageErrorCopyFor(overlay.code)
-                                StageError(
-                                    title = stringResource(errorCopy.titleRes),
-                                    message = stringResource(errorCopy.bodyRes),
+                        }
+                    }
+                    val overlay = stageOverlay(state, embedReady, stageError)
+                    if (overlay != null) {
+                        // Opaque, so nothing under the overlay shows through or takes touches.
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = stageColor,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                        ) {
+                            when (overlay) {
+                                is StageOverlay.ResolveFailed -> StageError(
+                                    title = overlay.title,
+                                    message = overlay.message,
                                     onRetry = onRetry,
                                     onOpenInBrowser = onOpenOriginal,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                            }
 
-                            StageOverlay.Loader -> StageLoading(
-                                stage = stage,
-                                providerName = providerName,
-                                thumbnail = thumbnail,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                                is StageOverlay.EmbedFailed -> {
+                                    val errorCopy = stageErrorCopyFor(overlay.code)
+                                    StageError(
+                                        title = stringResource(errorCopy.titleRes),
+                                        message = stringResource(errorCopy.bodyRes),
+                                        onRetry = onRetry,
+                                        onOpenInBrowser = onOpenOriginal,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                StageOverlay.Loader -> StageLoading(
+                                    stage = stage,
+                                    providerName = providerName,
+                                    thumbnail = thumbnail,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
+                if (!immersive && stage == StageKind.VIDEO && content?.title != null) {
+                    PlayerInfoStrip(
+                        title = content.title,
+                        authorName = content.authorName,
+                        providerName = content.providerName,
+                    )
+                }
+                if (!immersive) {
+                    PlayerActionBar(
+                        shareUrl = shareUrl,
+                        onShare = { shareUrl?.let { shareLink(context, it) } },
+                        onCopy = {
+                            shareUrl?.let {
+                                copyLink(context, it)
+                                onLinkCopied()
+                            }
+                        },
+                        onOpen = playerOpenAction(state, onOpenOriginal),
+                    )
+                }
             }
         }
-        if (stage == StageKind.VIDEO && content?.title != null) {
-            PlayerInfoStrip(
-                title = content.title,
-                authorName = content.authorName,
-                providerName = content.providerName,
-            )
-        }
-        PlayerActionBar(
-            shareUrl = shareUrl,
-            onShare = { shareUrl?.let { shareLink(context, it) } },
-            onCopy = {
-                shareUrl?.let {
-                    copyLink(context, it)
-                    onLinkCopied()
-                }
-            },
-            onOpen = playerOpenAction(state, onOpenOriginal),
-        )
     }
 }
 

@@ -115,7 +115,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.falker47.socialviewer.R
 import io.github.falker47.socialviewer.provider.ProviderRegistry
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.ui.player.PlayerScreen
+import io.github.falker47.socialviewer.ui.player.playerStage
 import io.github.falker47.socialviewer.ui.player.shouldConfirmCopy
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
@@ -288,8 +290,17 @@ fun SocialViewerApp(
         }
     }
 
+    val playerUrl = when (val current = state) {
+        is ViewerState.Ready -> current.content.canonicalUrl
+        is ViewerState.Loading -> current.url
+        is ViewerState.Error -> current.url
+        else -> null
+    }
+    val hint = remember(playerUrl) { playerUrl?.let(registry::hintFor) }
+    val videoChrome = screen == AppScreen.Viewer && playerStage(state, hint) == StageKind.VIDEO
+
     SocialViewerTheme(darkTheme = darkTheme) {
-        ApplySystemBars(context = context, darkTheme = darkTheme)
+        ApplySystemBars(context = context, darkTheme = darkTheme || videoChrome)
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -384,12 +395,6 @@ fun SocialViewerApp(
 
                         // One branch, so the player chrome survives Loading -> Ready.
                         is ViewerState.Loading, is ViewerState.Ready, is ViewerState.Error -> {
-                            val playerUrl = when (current) {
-                                is ViewerState.Ready -> current.content.canonicalUrl
-                                is ViewerState.Loading -> current.url
-                                else -> (current as? ViewerState.Error)?.url
-                            }
-                            val hint = remember(playerUrl) { playerUrl?.let(registry::hintFor) }
                             // The action bar extends behind the navigation bar and pads itself.
                             val layoutDirection = LocalLayoutDirection.current
                             val chromePadding = PaddingValues(

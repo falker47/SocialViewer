@@ -7,7 +7,9 @@ import io.github.falker47.socialviewer.provider.ProviderHint
 import io.github.falker47.socialviewer.ui.EmbedErrorCode
 import io.github.falker47.socialviewer.ui.ViewerState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerStateTest {
@@ -51,5 +53,15 @@ class PlayerStateTest {
             StageOverlay.ResolveFailed("t", "m"),
             stageOverlay(ViewerState.Error("t", "m", "u"), embedReady = false, stageError = null),
         )
+    }
+
+    @Test fun onlyReadyVideoInLandscapeIsImmersive() {
+        val ready = ViewerState.Ready(SocialContent("youtube", "YouTube", "u", null, null, "b", "", stage = StageKind.VIDEO))
+        assertTrue(isImmersive(true, ready, StageKind.VIDEO, stageFailed = false))
+        assertFalse(isImmersive(false, ready, StageKind.VIDEO, false))
+        assertFalse(isImmersive(true, ready, StageKind.VIDEO, stageFailed = true))
+        assertFalse(isImmersive(true, ViewerState.Loading("u"), StageKind.VIDEO, false))
+        assertFalse(isImmersive(true, ViewerState.Error("t", "m", "u"), StageKind.VIDEO, false))
+        assertFalse(isImmersive(true, ready, StageKind.POST, false))
     }
 }
