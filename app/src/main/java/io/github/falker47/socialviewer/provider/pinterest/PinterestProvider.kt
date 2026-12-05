@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.pinterest
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.SocialProvider
 import org.json.JSONObject
@@ -112,6 +113,8 @@ internal fun resolveCanonicalPinterest(
         authorName = metadata?.authorName,
         documentBaseUrl = PINTEREST_DOCUMENT_BASE_URL,
         embedHtml = pinterestDocument(canonicalUrl, metadata?.title),
+        stage = StageKind.POST,
+        awaitsReadySignal = true,
     )
 
 private fun escapeHtml(value: String): String =

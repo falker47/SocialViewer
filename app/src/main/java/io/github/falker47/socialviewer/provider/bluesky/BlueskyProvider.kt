@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.bluesky
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
@@ -90,6 +91,8 @@ internal fun resolveCanonicalBluesky(
             .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) },
         documentBaseUrl = BLUESKY_DOCUMENT_BASE_URL,
         embedHtml = blueskyDocument(providerHtml),
+        stage = StageKind.POST,
+        awaitsReadySignal = true,
     )
 }
 

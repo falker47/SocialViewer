@@ -10,6 +10,13 @@ import io.github.falker47.socialviewer.provider.SocialProvider
 import org.json.JSONException
 import org.json.JSONObject
 
+/** Scheme + host + path of [canonical]: drops the tracking query and fragment. */
+internal fun tiktokShareUrl(canonical: String): String =
+    runCatching {
+        val uri = java.net.URI(canonical)
+        java.net.URI(uri.scheme, uri.authority, uri.path, null, null).toString()
+    }.getOrDefault(canonical)
+
 class TikTokProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
 ) : SocialProvider {
@@ -82,6 +89,10 @@ class TikTokProvider(
             // TikTok's consent cookie, the shared WebView automatically reloads this
             // document exactly once so the same player initializes with the saved choice.
             reloadOnCookieName = "cookie-consent",
+            stage = StageKind.VIDEO,
+            thumbnailUrl = json?.optString("thumbnail_url")?.takeIf { it.isNotBlank() },
+            shareUrl = tiktokShareUrl(canonical),
+            awaitsReadySignal = true,
         )
     }
 

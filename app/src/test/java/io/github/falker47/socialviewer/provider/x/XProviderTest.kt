@@ -1,5 +1,7 @@
 package io.github.falker47.socialviewer.provider.x
 
+import org.junit.Assert.assertNull
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import org.junit.Assert.assertEquals
@@ -30,6 +32,10 @@ class XProviderTest {
         )
         assertEquals("https://x.com/", content.documentBaseUrl)
         assertEquals("US Dept of Interior", content.authorName)
+        assertEquals(StageKind.POST, content.stage)
+        assertNull(content.thumbnailUrl)
+        assertEquals(content.canonicalUrl, content.shareUrl)
+        assertTrue(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("twitter-tweet"))
         assertTrue(content.embedHtml.contains("https://platform.x.com/widgets.js"))
         assertTrue(content.embedHtml.contains("""name="twitter:dnt" content="on""""))

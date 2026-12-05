@@ -134,6 +134,9 @@ internal fun resolveYouTubeVideo(
         authorName = snippet?.optString("channelTitle")?.takeIf { it.isNotBlank() },
         documentBaseUrl = YOUTUBE_DOCUMENT_BASE_URL,
         embedHtml = youtubeDocument(videoId),
+        stage = StageKind.VIDEO,
+        thumbnailUrl = snippet?.optJSONObject("thumbnails")?.optJSONObject("high")
+            ?.optString("url")?.takeIf { it.isNotBlank() },
     )
 }
 

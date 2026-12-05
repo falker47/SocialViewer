@@ -1,5 +1,6 @@
 package io.github.falker47.socialviewer.provider.pinterest
 
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.LinkResolutionHttpException
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import org.junit.Assert.assertEquals
@@ -28,6 +29,10 @@ class PinterestProviderTest {
         assertEquals("https://www.pinterest.com/", content.documentBaseUrl)
         assertNull(content.title)
         assertNull(content.authorName)
+        assertEquals(StageKind.POST, content.stage)
+        assertNull(content.thumbnailUrl)
+        assertEquals(content.canonicalUrl, content.shareUrl)
+        assertTrue(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("data-pin-do"))
         assertTrue(content.embedHtml.contains("embedPin"))
         assertTrue(

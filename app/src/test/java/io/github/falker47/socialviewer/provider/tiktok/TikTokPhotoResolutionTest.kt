@@ -1,5 +1,6 @@
 package io.github.falker47.socialviewer.provider.tiktok
 
+import io.github.falker47.socialviewer.domain.StageKind
 import android.net.Uri
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderHttpException
@@ -25,6 +26,22 @@ class TikTokPhotoResolutionTest {
         assertEquals("cookie-consent", content.reloadOnCookieName)
         assertNull(content.title)
         assertNull(content.authorName)
+    }
+
+    @Test fun shareUrlDropsTrackingQueryButCanonicalKeepsIt() {
+        val content = TikTokProvider(FakeHttp(photo, 200)).resolve(Uri.parse(photo))
+        assertEquals(photo, content.canonicalUrl)
+        assertEquals("https://www.tiktok.com/@carlocalendaofficial/photo/7690935067106905377", content.shareUrl)
+        assertEquals(StageKind.VIDEO, content.stage)
+        assertTrue(content.awaitsReadySignal)
+    }
+
+    @Test fun thumbnailComesFromOembedAndIsNullWithoutMetadata() {
+        val withThumb = TikTokProvider(
+            FakeHttp(video, 200, """{"title":"t","thumbnail_url":"https://p16.tiktokcdn.com/t.jpg"}"""),
+        ).resolve(Uri.parse(video))
+        assertEquals("https://p16.tiktokcdn.com/t.jpg", withThumb.thumbnailUrl)
+        assertNull(TikTokProvider(FakeHttp(photo, 400)).resolve(Uri.parse(photo)).thumbnailUrl)
     }
 
     @Test fun canonicalPhotoDoesNotNeedRedirectResolution() {

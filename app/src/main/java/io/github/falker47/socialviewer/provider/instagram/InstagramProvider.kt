@@ -102,6 +102,8 @@ internal fun resolveCanonicalInstagram(
         authorName = json.optString("author_name").takeIf { it.isNotBlank() },
         documentBaseUrl = INSTAGRAM_DOCUMENT_BASE_URL,
         embedHtml = instagramDocument(providerHtml),
+        stage = if (InstagramUrlPolicy.mobileWebReelUrl(canonicalUrl) != null) StageKind.VIDEO else StageKind.POST,
+        thumbnailUrl = json.optString("thumbnail_url").takeIf { it.isNotBlank() },
     )
 }
 
