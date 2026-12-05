@@ -14,6 +14,7 @@ class InstagramReelQaBoundaryTest {
         assertTrue(shell.contains("content.providerId == \"instagram\""))
         assertTrue(shell.contains("InstagramUrlPolicy.mobileWebReelUrl(content.canonicalUrl)"))
         assertTrue(shell.contains("if (firstPartyReelUrl != null)"))
+        assertTrue(shell.contains("onLoadFailed = { onFailed(EmbedErrorCode.TIMEOUT) }"))
 
         assertTrue(page.contains("request.isForMainFrame &&"))
         assertTrue(page.contains("InstagramUrlPolicy.allowsInAppReelNavigation("))

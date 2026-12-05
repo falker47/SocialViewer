@@ -37,6 +37,22 @@ internal fun playerStage(state: ViewerState, hint: ProviderHint?): StageKind? = 
     ViewerState.Home, is ViewerState.XConsent -> null
 }
 
+/** What covers the stage; null once the embed is ready. */
+internal sealed interface StageOverlay {
+    data object Loader : StageOverlay
+    data class ResolveFailed(val title: String, val message: String) : StageOverlay
+    data class EmbedFailed(val code: EmbedErrorCode) : StageOverlay
+}
+
+internal fun stageOverlay(state: ViewerState, embedReady: Boolean, stageError: EmbedErrorCode?): StageOverlay? =
+    when {
+        state is ViewerState.Error -> StageOverlay.ResolveFailed(state.title, state.message)
+        // A failure wins over a later ready (Instagram's error page still "finishes").
+        stageError != null -> StageOverlay.EmbedFailed(stageError)
+        embedReady -> null
+        else -> StageOverlay.Loader
+    }
+
 @Composable
 internal fun PlayerScreen(
     state: ViewerState,
@@ -83,8 +99,8 @@ internal fun PlayerScreen(
                     )
                 }
             }
-            val failed = state is ViewerState.Error || stageError != null
-            if (failed || !embedReady) {
+            val overlay = stageOverlay(state, embedReady, stageError)
+            if (overlay != null) {
                 // The VIDEO stage stays black in both themes, so what covers it reads in the dark scheme.
                 SocialViewerTheme(darkTheme = darkTheme || stage == StageKind.VIDEO) {
                     // Opaque, so nothing under the overlay shows through or takes touches.
@@ -93,26 +109,27 @@ internal fun PlayerScreen(
                         color = stageColor,
                         contentColor = MaterialTheme.colorScheme.onBackground,
                     ) {
-                        // A failure wins over a later ready (Instagram's error page still "finishes").
-                        val errorCopy = stageError?.let(::stageErrorCopyFor)
-                        when {
-                            state is ViewerState.Error -> StageError(
-                                title = state.title,
-                                message = state.message,
+                        when (overlay) {
+                            is StageOverlay.ResolveFailed -> StageError(
+                                title = overlay.title,
+                                message = overlay.message,
                                 onRetry = onRetry,
                                 onOpenInBrowser = onOpenOriginal,
                                 modifier = Modifier.fillMaxSize(),
                             )
 
-                            errorCopy != null -> StageError(
-                                title = stringResource(errorCopy.titleRes),
-                                message = stringResource(errorCopy.bodyRes),
-                                onRetry = onRetry,
-                                onOpenInBrowser = onOpenOriginal,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            is StageOverlay.EmbedFailed -> {
+                                val errorCopy = stageErrorCopyFor(overlay.code)
+                                StageError(
+                                    title = stringResource(errorCopy.titleRes),
+                                    message = stringResource(errorCopy.bodyRes),
+                                    onRetry = onRetry,
+                                    onOpenInBrowser = onOpenOriginal,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
 
-                            else -> StageLoading(
+                            StageOverlay.Loader -> StageLoading(
                                 stage = stage,
                                 providerName = providerName,
                                 thumbnail = thumbnail,
