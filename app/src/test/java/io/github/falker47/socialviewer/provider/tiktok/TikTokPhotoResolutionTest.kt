@@ -34,6 +34,7 @@ class TikTokPhotoResolutionTest {
         assertEquals("https://www.tiktok.com/@carlocalendaofficial/photo/7690935067106905377", content.shareUrl)
         assertEquals(StageKind.VIDEO, content.stage)
         assertTrue(content.awaitsReadySignal)
+        assertEquals(setOf("www.tiktok.com"), content.embedHosts)
     }
 
     @Test fun thumbnailComesFromOembedAndIsNullWithoutMetadata() {

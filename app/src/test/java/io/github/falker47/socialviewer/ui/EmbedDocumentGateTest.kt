@@ -51,4 +51,41 @@ class EmbedDocumentGateTest {
         g.commit()
         assertEquals(EmbedDocumentGate.Action.Reveal, g.onSignal(EmbedSignal.Ready))
     }
+
+    @Test fun loadFailureBeforeRevealReportsTimeoutOnce() {
+        val g = gate().also { it.commit() }
+        assertEquals(EmbedDocumentGate.Action.Report(EmbedErrorCode.TIMEOUT), g.onLoadFailure())
+        assertNull(g.onLoadFailure())
+        assertNull("a later ready cannot hide the failure", g.onSignal(EmbedSignal.Ready))
+        assertFalse(g.mayReveal(1))
+    }
+
+    @Test fun loadFailureBeforeCommitIsIgnored() {
+        val g = gate()
+        assertNull("still the outgoing document's loads", g.onLoadFailure())
+        assertTrue(g.mayReveal(1))
+    }
+
+    @Test fun loadFailureAfterRevealIsIgnored() {
+        val g = gate().also { it.commit() }
+        g.onRevealed(1)
+        assertNull(g.onLoadFailure())
+        assertTrue(g.mayReveal(1))
+    }
+
+    @Test fun reloadRearmsTheLoadFailureCheck() {
+        val g = gate(1).also { it.commit() }
+        g.onRevealed(1)
+        g.begin(1)
+        g.commit()
+        assertEquals(EmbedDocumentGate.Action.Report(EmbedErrorCode.TIMEOUT), g.onLoadFailure())
+    }
+
+    @Test fun revealOfAnOutgoingDocumentDoesNotDisarmTheCurrentOne() {
+        val g = gate(1).also { it.commit() }
+        g.begin(2)
+        g.onRevealed(1)
+        g.commit()
+        assertEquals(EmbedDocumentGate.Action.Report(EmbedErrorCode.TIMEOUT), g.onLoadFailure())
+    }
 }

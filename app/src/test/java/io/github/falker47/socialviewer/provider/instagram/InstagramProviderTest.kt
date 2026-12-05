@@ -38,6 +38,7 @@ class InstagramProviderTest {
         assertFalse(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("instagram-media"))
         assertTrue(content.embedHtml.contains("https://www.instagram.com/embed.js"))
+        assertEquals(setOf("www.instagram.com"), content.embedHosts)
         assertTrue(
             http.requestedUrl.orEmpty()
                 .startsWith("https://graph.facebook.com/v25.0/instagram_oembed?url="),

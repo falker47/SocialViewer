@@ -5,6 +5,7 @@ import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.embedTimeoutScript
 import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
@@ -15,6 +16,9 @@ import java.nio.charset.StandardCharsets
 private const val PINTEREST_DOCUMENT_BASE_URL = "https://www.pinterest.com/"
 private const val PINTEREST_WIDGET_SCRIPT = "https://assets.pinterest.com/js/pinit.js"
 private const val PINTEREST_OEMBED_ENDPOINT = "https://www.pinterest.com/oembed.json"
+
+// pinit.js / pinit_main.js and the widget data API. Not log.pinterest.com (widget logging).
+private val PINTEREST_EMBED_HOSTS = setOf("assets.pinterest.com", "widgets.pinterest.com")
 
 class PinterestProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -116,6 +120,7 @@ internal fun resolveCanonicalPinterest(
         embedHtml = pinterestDocument(canonicalUrl, metadata?.title),
         stage = StageKind.POST,
         awaitsReadySignal = true,
+        embedHosts = PINTEREST_EMBED_HOSTS,
     )
 
 private fun escapeHtml(value: String): String =
@@ -189,16 +194,10 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
                 { childList: true, subtree: true }
               );
             }
-
-            window.setTimeout(function () {
-              socialViewerPinterestRendered();
-              if (!pinterestResolved) {
-                pinterestResolved = true;
-                svSignal('error:timeout');
-              }
-            }, 10000);
+            socialViewerPinterestRendered();
           });
         </script>
+        ${embedTimeoutScript()}
         """.trimIndent(),
         body = """
         <div id="embed">

@@ -7,6 +7,7 @@ import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
 import io.github.falker47.socialviewer.provider.EMBED_THEME_TOKEN
+import io.github.falker47.socialviewer.provider.embedTimeoutScript
 import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
@@ -17,6 +18,9 @@ private const val X_OEMBED_ENDPOINT = "https://publish.x.com/oembed"
 private const val X_DOCUMENT_BASE_URL = "https://x.com/"
 private const val X_WIDGET_SCRIPT = "https://platform.x.com/widgets.js"
 private val X_OEMBED_HOSTS = setOf("publish.x.com")
+
+// widgets.js, the Tweet iframe and the Tweet data. Not syndication.twitter.com (client events).
+private val X_EMBED_HOSTS = setOf("platform.x.com", "platform.twitter.com", "cdn.syndication.twimg.com")
 
 class XProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -92,6 +96,7 @@ internal fun resolveCanonicalX(
         embedHtml = xDocument(providerHtml),
         stage = StageKind.POST,
         awaitsReadySignal = true,
+        embedHosts = X_EMBED_HOSTS,
     )
 }
 
@@ -100,42 +105,18 @@ internal fun xDocument(providerHtml: String): String = postDocument(
         <meta name="twitter:dnt" content="on" />
         <meta name="twitter:widgets:theme" content="$EMBED_THEME_TOKEN" />
         <script>
-          let socialViewerXResolved = false;
-
-          function socialViewerXRendered() {
-            if (socialViewerXResolved) return;
-            const embed = document.getElementById('embed');
-            const iframe = embed && embed.querySelector('iframe');
-            if (!iframe) return;
-
-            socialViewerXResolved = true;
-            svSignal('ready');
-          }
-
-          function socialViewerXError() {
-            if (socialViewerXResolved) return;
-            socialViewerXResolved = true;
-            svSignal('error:script');
-          }
-
-          window.addEventListener('DOMContentLoaded', function () {
-            const embed = document.getElementById('embed');
-            if (embed) {
-              new MutationObserver(socialViewerXRendered).observe(
-                embed,
-                { childList: true, subtree: true }
-              );
-            }
-
-            window.setTimeout(function () {
-              socialViewerXRendered();
-              if (!socialViewerXResolved) {
-                socialViewerXResolved = true;
-                svSignal('error:timeout');
-              }
-            }, 12000);
+          // X's documented ready queue: widgets.js runs the queued functions once loaded.
+          // 'rendered' fires when the Tweet has actually rendered, not when its iframe exists.
+          window.twttr = (function (t) {
+            t._e = t._e || [];
+            t.ready = t.ready || function (f) { t._e.push(f); };
+            return t;
+          })(window.twttr || {});
+          twttr.ready(function (t) {
+            t.events.bind('rendered', function () { svSignal('ready'); });
           });
         </script>
+        ${embedTimeoutScript()}
     """.trimIndent(),
     body = """
         <div id="embed">$providerHtml</div>
@@ -143,8 +124,7 @@ internal fun xDocument(providerHtml: String): String = postDocument(
           async
           charset="utf-8"
           src="$X_WIDGET_SCRIPT"
-          onload="socialViewerXRendered()"
-          onerror="socialViewerXError()"
+          onerror="svSignal('error:script')"
         ></script>
     """.trimIndent(),
     cardShadow = false,

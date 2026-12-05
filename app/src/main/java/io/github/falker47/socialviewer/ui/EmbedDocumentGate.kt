@@ -15,12 +15,14 @@ internal class EmbedDocumentGate {
         private set
     private var committedKey = Int.MIN_VALUE
     private var failedKey = Int.MIN_VALUE
+    private var revealedKey = Int.MIN_VALUE
 
     /** A new document, or a reload of the same one, is about to be loaded. */
     fun begin(key: Int) {
         currentKey = key
         committedKey = Int.MIN_VALUE
         failedKey = Int.MIN_VALUE
+        revealedKey = Int.MIN_VALUE
     }
 
     /** The current document has started loading (onPageStarted). */
@@ -41,6 +43,18 @@ internal class EmbedDocumentGate {
         }
     }
 
+    /**
+     * One of the embed's own loads failed for lack of connectivity (onReceivedError). It counts
+     * only until the embed is revealed: after that the provider's own UI owns the surface.
+     */
+    fun onLoadFailure(): Action? =
+        if (revealedKey == currentKey) null else onSignal(EmbedSignal.Failed(EmbedErrorCode.TIMEOUT))
+
     /** Whether a reveal (fallback, page finished or Ready) is allowed for [key]. */
     fun mayReveal(key: Int): Boolean = key == currentKey && failedKey != key
+
+    /** The WebView for [key] is now visible. */
+    fun onRevealed(key: Int) {
+        if (key == currentKey) revealedKey = key
+    }
 }

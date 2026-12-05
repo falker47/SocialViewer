@@ -17,6 +17,9 @@ private const val INSTAGRAM_OEMBED_ENDPOINT =
     "https://graph.facebook.com/v25.0/instagram_oembed"
 private const val INSTAGRAM_DOCUMENT_BASE_URL = "https://www.instagram.com/"
 
+// embed.js and the post iframe it builds from the permalink.
+private val INSTAGRAM_EMBED_HOSTS = setOf("www.instagram.com")
+
 class InstagramProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
 ) : SocialProvider {
@@ -105,6 +108,7 @@ internal fun resolveCanonicalInstagram(
         embedHtml = instagramDocument(providerHtml),
         stage = if (InstagramUrlPolicy.mobileWebReelUrl(canonicalUrl) != null) StageKind.VIDEO else StageKind.POST,
         thumbnailUrl = json.optString("thumbnail_url").takeIf { it.isNotBlank() },
+        embedHosts = INSTAGRAM_EMBED_HOSTS,
     )
 }
 

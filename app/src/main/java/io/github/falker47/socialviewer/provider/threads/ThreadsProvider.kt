@@ -14,6 +14,9 @@ import java.nio.charset.StandardCharsets
 private const val THREADS_OEMBED_ENDPOINT = "https://graph.threads.com/oembed"
 private const val THREADS_DOCUMENT_BASE_URL = "https://www.threads.com/"
 
+// embed.js and the post iframe it builds from the permalink.
+private val THREADS_EMBED_HOSTS = setOf("www.threads.com", "www.threads.net")
+
 class ThreadsProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
 ) : SocialProvider {
@@ -73,6 +76,7 @@ internal fun resolveCanonicalThreads(
         authorName = json.optString("author_name").takeIf { it.isNotBlank() },
         documentBaseUrl = THREADS_DOCUMENT_BASE_URL,
         embedHtml = threadsDocument(providerHtml),
+        embedHosts = THREADS_EMBED_HOSTS,
     )
 }
 

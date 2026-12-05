@@ -24,6 +24,24 @@ internal fun embedSignalScript(): String = """
 """.trimIndent()
 
 /**
+ * How long a signalling document waits for its embed, from DOMContentLoaded. It stays well
+ * below EmbedWebView's 13 s fallback reveal, so the failure is reported before that reveal.
+ */
+internal const val EMBED_DOCUMENT_TIMEOUT_MS = 10_000
+
+/**
+ * Reports `error:timeout` when the document has not signalled in time. svSignal keeps the
+ * first call, so this is a no-op after `ready` or another error.
+ */
+internal fun embedTimeoutScript(): String = """
+    <script>
+      window.addEventListener('DOMContentLoaded', function () {
+        window.setTimeout(function () { svSignal('error:timeout'); }, $EMBED_DOCUMENT_TIMEOUT_MS);
+      });
+    </script>
+""".trimIndent()
+
+/**
  * Shared themed, transparent shell for POST providers. Loading, errors and the background
  * are native; the document only renders the embed centred in a card.
  */

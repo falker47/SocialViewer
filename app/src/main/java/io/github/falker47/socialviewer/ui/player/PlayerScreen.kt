@@ -234,6 +234,7 @@ private fun StageRenderer(
             darkTheme = darkTheme,
             transparentBackground = content.stage == StageKind.POST,
             awaitsReadySignal = content.awaitsReadySignal,
+            embedHosts = content.embedHosts,
             modifier = Modifier.fillMaxSize(),
             onContentReady = onReady,
             onEmbedFailed = onFailed,

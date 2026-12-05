@@ -40,6 +40,7 @@ class XProviderTest {
         assertTrue(content.embedHtml.contains("https://platform.x.com/widgets.js"))
         assertTrue(content.embedHtml.contains("""name="twitter:dnt" content="on""""))
         assertTrue(content.embedHtml.contains("svSignal('error:script')"))
+        assertEquals(setOf("platform.x.com", "platform.twitter.com", "cdn.syndication.twimg.com"), content.embedHosts)
 
         val requestUrl = http.requestedUrl.orEmpty()
         assertTrue(requestUrl.startsWith("https://publish.x.com/oembed?url="))

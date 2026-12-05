@@ -60,6 +60,7 @@ class YouTubeProviderTest {
         assertTrue(content.embedHtml.contains("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"))
         assertTrue(content.embedHtml.contains("autoplay=0"))
         assertTrue(content.embedHtml.contains("rel=0"))
+        assertEquals(setOf("www.youtube-nocookie.com", "www.youtube.com"), content.embedHosts)
         assertTrue(http.requestedUrl.orEmpty().contains("part=snippet,status"))
         assertEquals(
             "io.github.falker47.socialviewer",

@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.ui
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -15,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
 private const val EMBED_REVEAL_DELAY_MS = 220L
-private const val EMBED_REVEAL_FALLBACK_MS = 13_000L
+internal const val EMBED_REVEAL_FALLBACK_MS = 13_000L
 private const val COOKIE_POLL_INTERVAL_MS = 200L
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -27,6 +28,7 @@ internal fun EmbedWebView(
     darkTheme: Boolean = false,
     transparentBackground: Boolean = false,
     awaitsReadySignal: Boolean = false,
+    embedHosts: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
     onContentReady: () -> Unit = {},
     onEmbedFailed: (EmbedErrorCode) -> Unit = {},
@@ -36,6 +38,7 @@ internal fun EmbedWebView(
     val currentOnContentReady = rememberUpdatedState(onContentReady)
     val currentOnEmbedFailed = rememberUpdatedState(onEmbedFailed)
     val currentAwaitsReadySignal = rememberUpdatedState(awaitsReadySignal)
+    val currentEmbedHosts = rememberUpdatedState(embedHosts)
     val gate = remember { EmbedDocumentGate() }
     val currentReloadOnCookieName = rememberUpdatedState(reloadOnCookieName)
     val cookieWatcher = remember { arrayOfNulls<Runnable>(1) }
@@ -48,19 +51,22 @@ internal fun EmbedWebView(
 
         view.alpha = 1f
         view.isEnabled = true
+        gate.onRevealed(documentKey)
         currentOnContentReady.value.invoke()
+    }
+
+    fun dispatch(view: WebView, action: EmbedDocumentGate.Action?) {
+        when (action) {
+            EmbedDocumentGate.Action.Reveal -> revealIfCurrent(view, gate.currentKey)
+            is EmbedDocumentGate.Action.Report -> currentOnEmbedFailed.value.invoke(action.code)
+            null -> Unit
+        }
     }
 
     val fullscreenController = remember(context) {
         EmbedFullscreenController(context) { view, signal ->
             // Titles carry no document id: the gate drops signals from an outgoing document.
-            if (view.tag == gate.currentKey) {
-                when (val action = gate.onSignal(signal)) {
-                    EmbedDocumentGate.Action.Reveal -> revealIfCurrent(view, gate.currentKey)
-                    is EmbedDocumentGate.Action.Report -> currentOnEmbedFailed.value.invoke(action.code)
-                    null -> Unit
-                }
-            }
+            if (view.tag == gate.currentKey) dispatch(view, gate.onSignal(signal))
         }
     }
 
@@ -105,6 +111,19 @@ internal fun EmbedWebView(
                     override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                         super.onPageStarted(view, url, favicon)
                         if (view.tag == gate.currentKey) gate.commit()
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        error: WebResourceError,
+                    ) {
+                        super.onReceivedError(view, request, error)
+                        // Offline, the provider script, iframe or player shows a Chromium or
+                        // provider error page that would otherwise be revealed as the embed.
+                        if (view.tag != gate.currentKey) return
+                        if (!isEmbedLoadFailure(request.url.host, error.errorCode, currentEmbedHosts.value)) return
+                        dispatch(view, gate.onLoadFailure())
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
@@ -202,9 +221,9 @@ internal fun EmbedWebView(
                     view.postDelayed(watcher, COOKIE_POLL_INTERVAL_MS)
                 }
 
-                // Safety fallback: a provider-side script failure must not leave the native
-                // loading overlay permanently stuck. Provider HTML can then surface its own
-                // bounded error/status UI.
+                // Safety fallback: when neither a signal nor onPageFinished arrives, reveal the
+                // provider's own UI rather than leave the native loader stuck. X, Bluesky and
+                // Pinterest report error:timeout (EMBED_DOCUMENT_TIMEOUT_MS) before this fires.
                 view.postDelayed(
                     { revealIfCurrent(view, documentKey) },
                     EMBED_REVEAL_FALLBACK_MS,

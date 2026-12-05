@@ -15,4 +15,6 @@ data class SocialContent(
     val thumbnailUrl: String? = null,
     val shareUrl: String = canonicalUrl,
     val awaitsReadySignal: Boolean = false,
+    /** The embed's own script, iframe and player hosts: a connectivity error there fails the stage. */
+    val embedHosts: Set<String> = emptySet(),
 )

@@ -48,6 +48,7 @@ class PinterestProviderTest {
         assertTrue(content.embedHtml.contains("svSignal('error:unavailable')"))
         assertTrue(content.embedHtml.contains("10000"))
         assertTrue(content.embedHtml.contains("data-pin-width=\"large\""))
+        assertEquals(setOf("assets.pinterest.com", "widgets.pinterest.com"), content.embedHosts)
         assertFalse(content.embedHtml.contains("id=\"caption\""))
     }
 

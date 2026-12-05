@@ -11,6 +11,9 @@ import io.github.falker47.socialviewer.provider.embedSignalScript
 import org.json.JSONException
 import org.json.JSONObject
 
+// The official player iframe.
+private val TIKTOK_EMBED_HOSTS = setOf("www.tiktok.com")
+
 /** Scheme + host + path of [canonical]: drops the tracking query and fragment. */
 internal fun tiktokShareUrl(canonical: String): String =
     runCatching {
@@ -94,6 +97,7 @@ class TikTokProvider(
             thumbnailUrl = json?.optString("thumbnail_url")?.takeIf { it.isNotBlank() },
             shareUrl = tiktokShareUrl(canonical),
             awaitsReadySignal = true,
+            embedHosts = TIKTOK_EMBED_HOSTS,
         )
     }
 

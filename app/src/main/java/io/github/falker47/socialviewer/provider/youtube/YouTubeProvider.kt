@@ -16,6 +16,9 @@ import java.nio.charset.StandardCharsets
 private const val YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3/videos"
 private const val YOUTUBE_DOCUMENT_BASE_URL = "https://io.github.falker47.socialviewer/"
 
+// The privacy-enhanced player iframe and the player code it loads.
+private val YOUTUBE_EMBED_HOSTS = setOf("www.youtube-nocookie.com", "www.youtube.com")
+
 class YouTubeProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
     private val apiKey: String,
@@ -137,6 +140,7 @@ internal fun resolveYouTubeVideo(
         stage = StageKind.VIDEO,
         thumbnailUrl = snippet?.optJSONObject("thumbnails")?.optJSONObject("high")
             ?.optString("url")?.takeIf { it.isNotBlank() },
+        embedHosts = YOUTUBE_EMBED_HOSTS,
     )
 }
 

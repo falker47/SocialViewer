@@ -7,6 +7,7 @@ import io.github.falker47.socialviewer.provider.threads.threadsDocument
 import io.github.falker47.socialviewer.provider.tiktok.TikTokProvider
 import io.github.falker47.socialviewer.provider.x.xDocument
 import io.github.falker47.socialviewer.provider.youtube.youtubeDocument
+import io.github.falker47.socialviewer.ui.EMBED_REVEAL_FALLBACK_MS
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +50,40 @@ class EmbedDocumentsTest {
         assertTrue(all.getValue("tiktok").contains("svSignal('ready')"))
         listOf("threads", "instagram").forEach {
             assertFalse(it, post.getValue(it).contains("svSignal('"))
+        }
+    }
+
+    @Test
+    fun xIsReadyOnlyWhenWidgetsJsReportsTheTweetRendered() {
+        val html = post.getValue("x")
+        // X's documented ready queue, filled before widgets.js loads.
+        assertTrue(html.contains("t._e.push(f)"))
+        assertTrue(html.contains("twttr.ready(function (t) {"))
+        assertTrue(html.contains("t.events.bind('rendered', function () { svSignal('ready'); });"))
+        assertTrue(html.contains("onerror=\"svSignal('error:script')\""))
+        assertFalse("an iframe can exist before it renders", html.contains("querySelector('iframe')"))
+        assertFalse(html.contains("onload="))
+    }
+
+    @Test
+    fun blueskyTreatsAnOfflineDeviceAsALoadFailureBeforeReady() {
+        val html = post.getValue("bluesky")
+        assertTrue(html.contains("window.addEventListener('offline', function () { svSignal('error:timeout'); });"))
+        assertTrue(html.contains("if (navigator.onLine === false) { svSignal('error:timeout'); return; }"))
+        // Ready waits for the iframe's rendered-height message, not for the iframe to exist.
+        assertTrue(html.contains("event.origin === 'https://embed.bsky.app' && event.data && event.data.height"))
+        // A late fallback after the iframe load keeps a good embed from timing out.
+        assertTrue(html.contains("window.setTimeout(socialViewerBlueskyReady, 3000);"))
+        assertFalse("ready on iframe presence", html.contains("socialViewerBlueskyRendered"))
+    }
+
+    @Test
+    fun signallingDocumentsGiveUpWellBeforeTheNativeFallbackReveal() {
+        assertTrue(EMBED_REVEAL_FALLBACK_MS - EMBED_DOCUMENT_TIMEOUT_MS >= 3_000)
+        listOf("x", "bluesky", "pinterest").forEach { id ->
+            val html = post.getValue(id)
+            assertTrue(id, html.contains("svSignal('error:timeout'); }, $EMBED_DOCUMENT_TIMEOUT_MS);"))
+            assertFalse(id, html.contains("12000"))
         }
     }
 
