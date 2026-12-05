@@ -36,7 +36,7 @@ internal fun EmbedWebView(
     val currentOnContentReady = rememberUpdatedState(onContentReady)
     val currentOnEmbedFailed = rememberUpdatedState(onEmbedFailed)
     val currentAwaitsReadySignal = rememberUpdatedState(awaitsReadySignal)
-    val failedDocumentKey = remember { intArrayOf(Int.MIN_VALUE) }
+    val gate = remember { EmbedDocumentGate() }
     val currentReloadOnCookieName = rememberUpdatedState(reloadOnCookieName)
     val cookieWatcher = remember { arrayOfNulls<Runnable>(1) }
     val cookieReloadedDocumentKey = remember { intArrayOf(Int.MIN_VALUE) }
@@ -44,7 +44,7 @@ internal fun EmbedWebView(
     fun revealIfCurrent(view: WebView, documentKey: Int) {
         if (view.tag != documentKey || view.alpha != 0f) return
         // A reported failure keeps the WebView hidden: the native error covers the stage.
-        if (failedDocumentKey[0] == documentKey) return
+        if (!gate.mayReveal(documentKey)) return
 
         view.alpha = 1f
         view.isEnabled = true
@@ -53,14 +53,12 @@ internal fun EmbedWebView(
 
     val fullscreenController = remember(context) {
         EmbedFullscreenController(context) { view, signal ->
-            val documentKey = view.tag as? Int
-            if (documentKey != null) {
-                when (signal) {
-                    EmbedSignal.Ready -> revealIfCurrent(view, documentKey)
-                    is EmbedSignal.Failed -> if (failedDocumentKey[0] != documentKey) {
-                        failedDocumentKey[0] = documentKey
-                        currentOnEmbedFailed.value.invoke(signal.code)
-                    }
+            // Titles carry no document id: the gate drops signals from an outgoing document.
+            if (view.tag == gate.currentKey) {
+                when (val action = gate.onSignal(signal)) {
+                    EmbedDocumentGate.Action.Reveal -> revealIfCurrent(view, gate.currentKey)
+                    is EmbedDocumentGate.Action.Report -> currentOnEmbedFailed.value.invoke(action.code)
+                    null -> Unit
                 }
             }
         }
@@ -104,6 +102,11 @@ internal fun EmbedWebView(
                         return request.isForMainFrame
                     }
 
+                    override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                        super.onPageStarted(view, url, favicon)
+                        if (view.tag == gate.currentKey) gate.commit()
+                    }
+
                     override fun onPageFinished(view: WebView, url: String) {
                         super.onPageFinished(view, url)
                         val documentKey = view.tag as? Int ?: return
@@ -131,7 +134,7 @@ internal fun EmbedWebView(
             val themedHtml = themedEmbedHtml(html, darkTheme)
             val documentKey = 31 * baseUrl.hashCode() + themedHtml.hashCode()
             if (view.tag != documentKey) {
-                failedDocumentKey[0] = Int.MIN_VALUE
+                gate.begin(documentKey)
                 fullscreenController.onHideCustomView()
                 cookieWatcher[0]?.let(view::removeCallbacks)
                 cookieWatcher[0] = null
@@ -175,6 +178,7 @@ internal fun EmbedWebView(
                                 // even after its own consent choice is saved. Rebuild the same
                                 // document once, now with that first-party consent cookie present.
                                 fullscreenController.onHideCustomView()
+                                gate.begin(documentKey)
                                 view.alpha = 0f
                                 view.isEnabled = false
                                 view.loadDataWithBaseURL(
