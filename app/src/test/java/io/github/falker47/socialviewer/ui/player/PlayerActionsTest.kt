@@ -73,4 +73,19 @@ class PlayerActionsTest {
         assertEquals(R.string.stage_error_load_title, stageErrorCopyFor(EmbedErrorCode.TIMEOUT).titleRes)
         assertEquals(R.string.stage_error_load_body, stageErrorCopyFor(EmbedErrorCode.SCRIPT).bodyRes)
     }
+
+    @Test
+    fun reelBlockedCopyPointsToTheOpenActionInEnglish() {
+        val copy = context.getString(R.string.instagram_reel_qa_navigation_blocked)
+        assertTrue(copy, copy.contains(context.getString(R.string.action_open)))
+        assertFalse(copy, copy.contains("Watch on web"))
+    }
+
+    @Test
+    @Config(qualifiers = "it")
+    fun reelBlockedCopyPointsToTheOpenActionInItalian() {
+        val copy = context.getString(R.string.instagram_reel_qa_navigation_blocked)
+        assertTrue(copy, copy.contains(context.getString(R.string.action_open)))
+        assertFalse(copy, copy.contains("Guarda sul web"))
+    }
 }
