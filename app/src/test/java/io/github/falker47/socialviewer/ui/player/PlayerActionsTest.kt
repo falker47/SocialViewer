@@ -88,4 +88,10 @@ class PlayerActionsTest {
         assertTrue(copy, copy.contains(context.getString(R.string.action_open)))
         assertFalse(copy, copy.contains("Guarda sul web"))
     }
+
+    @Test
+    fun stageLoadErrorTitleUsesTheTypographicApostrophe() {
+        // The rest of values/strings.xml uses the typographic apostrophe.
+        assertEquals("Can’t load this content", context.getString(R.string.stage_error_load_title))
+    }
 }

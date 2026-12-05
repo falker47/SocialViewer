@@ -102,6 +102,6 @@
     <string name="loading_from_provider">Opening from %1$s…</string>
     <string name="stage_error_unavailable_title">Post not available</string>
     <string name="stage_error_unavailable_body">It may have been deleted or made private.</string>
-    <string name="stage_error_load_title">Can\'t load this content</string>
+    <string name="stage_error_load_title">Can’t load this content</string>
     <string name="stage_error_load_body">Check your connection and try again.</string>
 </resources>

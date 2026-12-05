@@ -43,7 +43,7 @@ Depending on the provider, these data may be used by that provider for content d
 
 The provider's processing is governed by its own privacy policy and terms. Social Viewer does not bypass private content, authentication requirements, age gates, removals, regional restrictions or other provider access controls.
 
-While a video loads, the player may fetch a small preview image from the provider's own image host (YouTube, TikTok, Instagram), keeps it in memory only and does not store it.
+While a video loads, the player may fetch a small preview image from the provider's own image host (YouTube, TikTok, Instagram), keeping it in memory only, without storing it.
 
 ## 4. YouTube
 
