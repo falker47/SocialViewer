@@ -1,0 +1,64 @@
+package io.github.falker47.socialviewer.ui.player
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import io.github.falker47.socialviewer.R
+import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.ui.EmbedErrorCode
+import io.github.falker47.socialviewer.ui.ViewerState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PlayerActionsTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun shareIntentCarriesOnlyTheLink() {
+        val inner = buildShareIntent("https://x.com/a/status/1")
+            .getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, inner.action)
+        assertEquals("text/plain", inner.type)
+        assertEquals("https://x.com/a/status/1", inner.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun copyPutsLinkOnClipboard() {
+        copyLink(context, "https://bsky.app/profile/a/post/1")
+        val clip = context.getSystemService(ClipboardManager::class.java).primaryClip!!
+        assertEquals("https://bsky.app/profile/a/post/1", clip.getItemAt(0).text.toString())
+    }
+
+    @Test
+    fun copyConfirmationOnlyBelowAndroid13() {
+        assertTrue(shouldConfirmCopy(32))
+        assertFalse(shouldConfirmCopy(33))
+    }
+
+    @Test
+    fun nothingIsShareableBeforeReady() {
+        assertNull(shareableUrl(ViewerState.Loading("https://vm.tiktok.com/ZM1/?_t=raw")))
+        assertNull(shareableUrl(ViewerState.Error("t", "m", "https://vm.tiktok.com/ZM1/?_t=raw")))
+        val content = SocialContent(
+            "tiktok", "TikTok", "https://www.tiktok.com/@a/video/1?_t=x", null, null,
+            "https://www.tiktok.com/", "", shareUrl = "https://www.tiktok.com/@a/video/1",
+        )
+        assertEquals("https://www.tiktok.com/@a/video/1", shareableUrl(ViewerState.Ready(content)))
+    }
+
+    @Test
+    fun errorCopyMapping() {
+        assertEquals(R.string.stage_error_unavailable_title, stageErrorCopyFor(EmbedErrorCode.UNAVAILABLE).titleRes)
+        assertEquals(R.string.stage_error_load_title, stageErrorCopyFor(EmbedErrorCode.TIMEOUT).titleRes)
+        assertEquals(R.string.stage_error_load_body, stageErrorCopyFor(EmbedErrorCode.SCRIPT).bodyRes)
+    }
+}
