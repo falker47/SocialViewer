@@ -127,5 +127,4 @@ internal fun xDocument(providerHtml: String): String = postDocument(
           onerror="svSignal('error:script')"
         ></script>
     """.trimIndent(),
-    cardShadow = false,
 )

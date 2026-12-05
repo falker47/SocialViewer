@@ -45,9 +45,7 @@ internal fun embedTimeoutScript(): String = """
  * Shared themed, transparent shell for POST providers. Loading, errors and the background
  * are native; the document only renders the embed centred in a card.
  */
-internal fun postDocument(head: String, body: String, cardShadow: Boolean = true): String {
-    val cardClass = if (cardShadow) " class=\"sv-shadow\"" else ""
-    return """
+internal fun postDocument(head: String, body: String): String = """
     <!doctype html>
     <html data-sv-theme="$EMBED_THEME_TOKEN">
       <head>
@@ -79,9 +77,6 @@ internal fun postDocument(head: String, body: String, cardShadow: Boolean = true
             max-width: 560px;
             border-radius: 12px;
           }
-          html[data-sv-theme="light"] #sv-card.sv-shadow {
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.08);
-          }
           #embed {
             width: 100%;
             display: flex;
@@ -103,10 +98,9 @@ internal fun postDocument(head: String, body: String, cardShadow: Boolean = true
         </script>
       </head>
       <body>
-        <div id="sv-card"$cardClass>
+        <div id="sv-card">
           $body
         </div>
       </body>
     </html>
     """.trimIndent()
-}

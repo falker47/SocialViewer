@@ -111,6 +111,18 @@ class EmbedDocumentsTest {
     fun xAndBlueskyDropTheCardShadowTheirOwnBorderIsEnough() {
         assertFalse(post.getValue("x").contains("class=\"sv-shadow\""))
         assertFalse(post.getValue("bluesky").contains("class=\"sv-shadow\""))
+        listOf("x", "bluesky", "threads", "instagram").forEach {
+            assertFalse(it, post.getValue(it).contains("box-shadow"))
+        }
+    }
+
+    @Test
+    fun postShellHasNoSharedCardShadow() {
+        // No provider uses it, and a default-on shadow would double the next provider's border.
+        val shell = postDocument(head = "", body = "")
+        assertFalse(shell.contains("sv-shadow"))
+        assertFalse(shell.contains("box-shadow"))
+        assertTrue(shell.contains("<div id=\"sv-card\">"))
     }
 
     @Test

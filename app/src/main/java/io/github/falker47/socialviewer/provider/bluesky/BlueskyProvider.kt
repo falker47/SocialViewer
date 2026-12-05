@@ -153,6 +153,5 @@ internal fun blueskyDocument(providerHtml: String): String {
               })();
             </script>
         """.trimIndent(),
-        cardShadow = false,
     )
 }

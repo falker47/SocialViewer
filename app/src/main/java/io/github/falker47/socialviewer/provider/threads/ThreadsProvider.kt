@@ -92,5 +92,4 @@ internal fun threadsDocument(providerHtml: String): String = postDocument(
         </style>
     """.trimIndent(),
     body = """<div id="embed">$providerHtml</div>""",
-    cardShadow = false,
 )

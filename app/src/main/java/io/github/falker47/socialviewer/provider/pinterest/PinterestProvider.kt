@@ -227,6 +227,5 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
           src="$PINTEREST_WIDGET_SCRIPT"
         ></script>
         """.trimIndent(),
-        cardShadow = false,
     )
 }
