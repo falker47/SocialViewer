@@ -38,7 +38,7 @@ class BlueskyProviderTest {
         assertTrue(content.awaitsReadySignal)
         assertTrue(content.embedHtml.contains("bluesky-embed"))
         assertTrue(content.embedHtml.contains("https://embed.bsky.app/static/embed.js"))
-        assertTrue(content.embedHtml.contains("Questo post Bluesky non è disponibile."))
+        assertTrue(content.embedHtml.contains("svSignal('error:timeout')"))
 
         val requestUrl = http.requestedUrl.orEmpty()
         assertTrue(requestUrl.startsWith("https://embed.bsky.app/oembed?url="))

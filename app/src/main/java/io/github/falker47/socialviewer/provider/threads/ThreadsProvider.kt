@@ -5,6 +5,7 @@ import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -75,41 +76,17 @@ internal fun resolveCanonicalThreads(
     )
 }
 
-internal fun threadsDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+internal fun threadsDocument(providerHtml: String): String = postDocument(
+    head = """
         <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 0 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-          }
           .text-post-media {
             min-width: 0 !important;
-            width: calc(100% - 16px) !important;
+            width: 100% !important;
             max-width: 540px !important;
             margin: 0 auto !important;
           }
         </style>
-      </head>
-      <body>
-        <div id="embed">$providerHtml</div>
-      </body>
-    </html>
-""".trimIndent()
+    """.trimIndent(),
+    body = """<div id="embed">$providerHtml</div>""",
+    cardShadow = false,
+)

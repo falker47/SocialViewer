@@ -6,6 +6,8 @@ import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.EMBED_THEME_TOKEN
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -96,95 +98,46 @@ internal fun resolveCanonicalBluesky(
     )
 }
 
-internal fun blueskyDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-        <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-            color: #fff;
-            font-family: sans-serif;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 8px 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            max-width: 720px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: center;
-            visibility: hidden;
-          }
-          #status {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            background: #000;
-            color: #fff;
-            font-size: 16px;
-            line-height: 1.4;
-          }
-        </style>
-        <script>
-          let socialViewerBlueskyResolved = false;
+internal fun blueskyDocument(providerHtml: String): String {
+    val themed = providerHtml.replaceFirst(
+        "<blockquote",
+        "<blockquote data-bluesky-embed-color-mode=\"$EMBED_THEME_TOKEN\"",
+    )
+    return postDocument(
+        head = """
+            <script>
+              let socialViewerBlueskyResolved = false;
 
-          function socialViewerBlueskyRendered() {
-            if (socialViewerBlueskyResolved) return;
-            const embed = document.getElementById('embed');
-            const iframe = embed && embed.querySelector('iframe');
-            if (!iframe) return;
+              function socialViewerBlueskyRendered() {
+                if (socialViewerBlueskyResolved) return;
+                const embed = document.getElementById('embed');
+                const iframe = embed && embed.querySelector('iframe');
+                if (!iframe) return;
 
-            socialViewerBlueskyResolved = true;
-            embed.style.visibility = 'visible';
-            const status = document.getElementById('status');
-            if (status) status.style.display = 'none';
-          }
+                socialViewerBlueskyResolved = true;
+                svSignal('ready');
+              }
 
-          function socialViewerBlueskyError() {
-            if (socialViewerBlueskyResolved) return;
-            socialViewerBlueskyResolved = true;
-            const status = document.getElementById('status');
-            if (status) {
-              status.textContent = 'Questo post Bluesky non è disponibile.';
-              status.style.display = 'flex';
-            }
-          }
+              window.addEventListener('DOMContentLoaded', function () {
+                const embed = document.getElementById('embed');
+                if (embed) {
+                  new MutationObserver(socialViewerBlueskyRendered).observe(
+                    embed,
+                    { childList: true, subtree: true }
+                  );
+                }
 
-          window.addEventListener('DOMContentLoaded', function () {
-            const embed = document.getElementById('embed');
-            if (embed) {
-              new MutationObserver(socialViewerBlueskyRendered).observe(
-                embed,
-                { childList: true, subtree: true }
-              );
-            }
-
-            socialViewerBlueskyRendered();
-            window.setTimeout(function () {
-              socialViewerBlueskyRendered();
-              if (!socialViewerBlueskyResolved) socialViewerBlueskyError();
-            }, 12000);
-          });
-        </script>
-      </head>
-      <body>
-        <div id="embed">$providerHtml</div>
-        <div id="status">Caricamento post Bluesky…</div>
-      </body>
-    </html>
-""".trimIndent()
+                socialViewerBlueskyRendered();
+                window.setTimeout(function () {
+                  socialViewerBlueskyRendered();
+                  if (!socialViewerBlueskyResolved) {
+                    socialViewerBlueskyResolved = true;
+                    svSignal('error:timeout');
+                  }
+                }, 12000);
+              });
+            </script>
+        """.trimIndent(),
+        body = """<div id="embed">$themed</div>""",
+    )
+}

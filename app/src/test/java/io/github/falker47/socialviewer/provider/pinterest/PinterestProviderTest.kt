@@ -45,9 +45,7 @@ class PinterestProviderTest {
         )
         assertTrue(content.embedHtml.contains("data-pin-error"))
         assertTrue(content.embedHtml.contains("socialViewerPinterestError"))
-        assertTrue(
-            content.embedHtml.contains("Questo Pin Pinterest non è disponibile."),
-        )
+        assertTrue(content.embedHtml.contains("svSignal('error:unavailable')"))
         assertTrue(content.embedHtml.contains("10000"))
         assertTrue(content.embedHtml.contains("data-pin-width=\"large\""))
         assertFalse(content.embedHtml.contains("id=\"caption\""))

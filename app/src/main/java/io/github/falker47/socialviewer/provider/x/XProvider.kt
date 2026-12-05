@@ -6,6 +6,8 @@ import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.EMBED_THEME_TOKEN
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -93,51 +95,10 @@ internal fun resolveCanonicalX(
     )
 }
 
-internal fun xDocument(providerHtml: String): String = """
-    <!doctype html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+internal fun xDocument(providerHtml: String): String = postDocument(
+    head = """
         <meta name="twitter:dnt" content="on" />
-        <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #000;
-            color: #fff;
-            font-family: sans-serif;
-          }
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 8px 24px;
-            overflow-x: hidden;
-          }
-          #embed {
-            width: 100%;
-            max-width: 720px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: center;
-            visibility: hidden;
-          }
-          #status {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            background: #000;
-            color: #fff;
-            font-size: 16px;
-            line-height: 1.4;
-          }
-        </style>
+        <meta name="twitter:widgets:theme" content="$EMBED_THEME_TOKEN" />
         <script>
           let socialViewerXResolved = false;
 
@@ -148,19 +109,13 @@ internal fun xDocument(providerHtml: String): String = """
             if (!iframe) return;
 
             socialViewerXResolved = true;
-            embed.style.visibility = 'visible';
-            const status = document.getElementById('status');
-            if (status) status.style.display = 'none';
+            svSignal('ready');
           }
 
           function socialViewerXError() {
             if (socialViewerXResolved) return;
             socialViewerXResolved = true;
-            const status = document.getElementById('status');
-            if (status) {
-              status.textContent = 'Questo post X non è disponibile.';
-              status.style.display = 'flex';
-            }
+            svSignal('error:script');
           }
 
           window.addEventListener('DOMContentLoaded', function () {
@@ -174,14 +129,16 @@ internal fun xDocument(providerHtml: String): String = """
 
             window.setTimeout(function () {
               socialViewerXRendered();
-              if (!socialViewerXResolved) socialViewerXError();
+              if (!socialViewerXResolved) {
+                socialViewerXResolved = true;
+                svSignal('error:timeout');
+              }
             }, 12000);
           });
         </script>
-      </head>
-      <body>
+    """.trimIndent(),
+    body = """
         <div id="embed">$providerHtml</div>
-        <div id="status">Caricamento post X…</div>
         <script
           async
           charset="utf-8"
@@ -189,6 +146,5 @@ internal fun xDocument(providerHtml: String): String = """
           onload="socialViewerXRendered()"
           onerror="socialViewerXError()"
         ></script>
-      </body>
-    </html>
-""".trimIndent()
+    """.trimIndent(),
+)

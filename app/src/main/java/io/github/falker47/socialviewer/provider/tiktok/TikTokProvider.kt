@@ -7,6 +7,7 @@ import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderHttpException
 import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.embedSignalScript
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -114,6 +115,7 @@ class TikTokProvider(
         <html>
           <head>
             <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+            ${embedSignalScript()}
             <style>
               * { box-sizing: border-box; }
               html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
@@ -128,51 +130,28 @@ class TikTokProvider(
                 background: #000;
                 transition: opacity 140ms ease-out;
               }
-              #loader {
-                position: absolute;
-                inset: 0;
-                z-index: 2;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: #000;
-                color: #fff;
-                font: 14px sans-serif;
-              }
-              #loader::before {
-                content: '';
-                width: 26px;
-                height: 26px;
-                border: 3px solid rgba(255,255,255,.28);
-                border-top-color: #fff;
-                border-radius: 50%;
-                animation: spin .8s linear infinite;
-              }
-              @keyframes spin { to { transform: rotate(360deg); } }
             </style>
           </head>
           <body>
             <div id="stage">
-              <div id="loader" aria-label="Caricamento"></div>
               <iframe
                 id="player"
                 src="https://www.tiktok.com/player/v1/$postId?controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1&timestamp=1&autoplay=0&muted=0&rel=0&native_context_menu=0"
                 allow="autoplay; encrypted-media; fullscreen"
                 allowfullscreen
-                title="TikTok player">
+                title="TikTok">
               </iframe>
             </div>
             <script>
               (function () {
                 const player = document.getElementById('player');
-                const loader = document.getElementById('loader');
                 let revealed = false;
 
                 function reveal() {
                   if (revealed) return;
                   revealed = true;
                   player.style.opacity = '1';
-                  loader.style.display = 'none';
+                  svSignal('ready');
                 }
 
                 player.addEventListener('load', function () {

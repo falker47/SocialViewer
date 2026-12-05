@@ -5,6 +5,7 @@ import io.github.falker47.socialviewer.domain.SocialContent
 import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.SocialProvider
+import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
 import java.net.URISyntaxException
@@ -133,41 +134,9 @@ private fun escapeHtml(value: String): String =
 
 internal fun pinterestDocument(canonicalUrl: String, title: String? = null): String {
     val caption = title?.let { "<p id=\"caption\">${escapeHtml(it)}</p>" }.orEmpty()
-    return """
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    return postDocument(
+        head = """
         <style>
-          * { box-sizing: border-box; }
-          html, body {
-            margin: 0;
-            width: 100%;
-            background: #000;
-            color: #fff;
-            font-family: sans-serif;
-          }
-          html { height: 100%; }
-          body {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            min-height: 100%;
-            padding: 16px 12px 24px;
-            overflow-x: hidden;
-          }
-          #pin {
-            width: 100%;
-            max-width: 560px;
-            margin: 0 auto;
-          }
-          #embed {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-          }
           #embed > span {
             width: 100% !important;
             max-width: 100% !important;
@@ -176,7 +145,7 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
           }
           #caption {
             margin: 14px 4px 0;
-            color: rgba(255, 255, 255, 0.86);
+            color: var(--sv-text);
             font-size: 15px;
             line-height: 1.4;
             display: -webkit-box;
@@ -186,19 +155,6 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
             visibility: hidden;
           }
           #caption.ready { visibility: visible; }
-          #status {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            background: #000;
-            color: #fff;
-            font-size: 16px;
-            line-height: 1.4;
-          }
         </style>
         <script>
           let pinterestResolved = false;
@@ -210,34 +166,19 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
             if (!pin || (embed && embed.children.length > 1)) {
               pinterestResolved = true;
               socialViewerFitViewport();
-              const status = document.getElementById('status');
-              if (status) status.style.display = 'none';
               const caption = document.getElementById('caption');
               if (caption) caption.classList.add('ready');
+              svSignal('ready');
             }
           }
 
           function socialViewerPinterestError() {
             if (pinterestResolved) return;
             pinterestResolved = true;
-            const status = document.getElementById('status');
-            if (status) {
-              status.textContent = 'Questo Pin Pinterest non è disponibile.';
-              status.style.display = 'flex';
-            }
+            svSignal('error:unavailable');
           }
-
-          // Android WebView can keep the CSS viewport at 0px when the view is laid out
-          // after the document; innerHeight is reliable, so center against it.
-          function socialViewerFitViewport() {
-            if (document.body && window.innerHeight > 0) {
-              document.body.style.minHeight = window.innerHeight + 'px';
-            }
-          }
-          window.addEventListener('resize', socialViewerFitViewport);
 
           window.addEventListener('DOMContentLoaded', function () {
-            socialViewerFitViewport();
             const embed = document.getElementById('embed');
             if (embed) {
               new MutationObserver(socialViewerPinterestRendered).observe(
@@ -248,24 +189,24 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
 
             window.setTimeout(function () {
               socialViewerPinterestRendered();
-              if (!pinterestResolved) socialViewerPinterestError();
+              if (!pinterestResolved) {
+                pinterestResolved = true;
+                svSignal('error:timeout');
+              }
             }, 10000);
           });
         </script>
-      </head>
-      <body>
-        <div id="pin">
-          <div id="embed">
-            <a
-              id="social-viewer-pin"
-              href="$canonicalUrl"
-              data-pin-do="embedPin"
-              data-pin-width="large"
-            ></a>
-          </div>
-          $caption
+        """.trimIndent(),
+        body = """
+        <div id="embed">
+          <a
+            id="social-viewer-pin"
+            href="$canonicalUrl"
+            data-pin-do="embedPin"
+            data-pin-width="large"
+          ></a>
         </div>
-        <div id="status">Caricamento Pin…</div>
+        $caption
         <script
           type="text/javascript"
           async
@@ -273,7 +214,6 @@ internal fun pinterestDocument(canonicalUrl: String, title: String? = null): Str
           data-pin-error="socialViewerPinterestError"
           src="$PINTEREST_WIDGET_SCRIPT"
         ></script>
-      </body>
-    </html>
-    """.trimIndent()
+        """.trimIndent(),
+    )
 }
