@@ -16,12 +16,15 @@ import org.robolectric.annotation.Config
 class TikTokPhotoResolutionTest {
     private val photo = "https://www.tiktok.com/@carlocalendaofficial/photo/7690935067106905377?_r=1&_t=ZG-9AA1JMDqzMf"
     private val video = "https://www.tiktok.com/@example/video/1234567890"
+    private val videoWithQuery = "$video?_r=1&_t=ZT-8xYz&web_id=7400000000000000000"
+    private val photoShare = "https://www.tiktok.com/@carlocalendaofficial/photo/7690935067106905377"
 
     @Test fun reportedVmLinkRendersPhotoDespiteOembed400() {
         val http = FakeHttp(photo, 400)
         val content = TikTokProvider(http).resolve(Uri.parse("https://vm.tiktok.com/ZGdQwpHav/"))
         assertEquals(listOf("https://vm.tiktok.com/ZGdQwpHav/"), http.resolutions)
         assertEquals(photo, content.canonicalUrl)
+        assertEquals(photoShare, content.shareUrl)
         assertTrue(content.embedHtml.contains("/player/v1/7690935067106905377?"))
         assertEquals("cookie-consent", content.reloadOnCookieName)
         assertNull(content.title)
@@ -55,7 +58,9 @@ class TikTokPhotoResolutionTest {
     @Test fun vtPhotoAndTPathUseTheSamePhotoFallback() {
         for (url in listOf("https://vt.tiktok.com/ZGdQwpHav/", "https://www.tiktok.com/t/ZGdQwpHav/")) {
             val http = FakeHttp(photo, 400)
-            assertEquals(photo, TikTokProvider(http).resolve(Uri.parse(url)).canonicalUrl)
+            val content = TikTokProvider(http).resolve(Uri.parse(url))
+            assertEquals(photo, content.canonicalUrl)
+            assertEquals(photoShare, content.shareUrl)
             assertEquals(listOf(url), http.resolutions)
         }
     }
@@ -72,6 +77,7 @@ class TikTokPhotoResolutionTest {
             val http = FakeHttp(video, 200)
             val content = TikTokProvider(http).resolve(Uri.parse(url))
             assertEquals("A public post", content.title)
+            assertEquals(video, content.shareUrl)
             assertTrue(content.embedHtml.contains("/player/v1/1234567890?"))
             assertEquals(1, http.gets.size)
         }
@@ -92,12 +98,16 @@ class TikTokPhotoResolutionTest {
             "https://vm.tiktok.com/ZGdQ3ga1n/" to video,
             photo to photo,
             "https://vt.tiktok.com/example/" to photo,
+            "https://vm.tiktok.com/ZGdQ3gaQy/" to videoWithQuery,
         )) {
             val http = FakeHttp(target, 429)
             val content = TikTokProvider(http).resolve(Uri.parse(url))
             val expectedPostId = target.substringBefore('?').substringAfterLast('/')
 
             assertEquals(target, content.canonicalUrl)
+            // Share/Copy get the clean post URL even when the redirect target carries a query.
+            assertEquals(target.substringBefore('?'), content.shareUrl)
+            assertFalse(content.shareUrl.contains('?'))
             assertTrue(content.embedHtml.contains("/player/v1/$expectedPostId?"))
             assertNull(content.title)
             assertNull(content.authorName)
