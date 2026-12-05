@@ -169,10 +169,18 @@ internal fun youtubeDocument(videoId: String): String = """
             align-items: center;
             justify-content: center;
             background: #000;
+            container-type: size;
           }
+          /*
+           * The largest 16:9 box that fits the stage, centred by #stage (spec 7.3). Sized in
+           * container units of #stage: WebView can keep 100vw/100vh at 0 when the document
+           * loads before the view is laid out. Full size where container units are unsupported.
+           */
           #player {
             width: 100%;
             height: 100%;
+            width: min(100cqw, calc(100cqh * 16 / 9));
+            height: min(100cqh, calc(100cqw * 9 / 16));
             border: 0;
             background: #000;
           }

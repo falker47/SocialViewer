@@ -130,6 +130,27 @@ class EmbedDocumentsTest {
 
     @Test
     fun youtubeDocumentIsUntouched() {
-        assertFalse(youtubeDocument("dQw4w9WgXcQ").contains("svSignal"))
+        val html = youtubeDocument("dQw4w9WgXcQ")
+        assertFalse(html.contains("svSignal"))
+        // AD-006: no script on the YouTube document, and the player URL and parameters stay.
+        assertFalse(html.contains("<script"))
+        assertTrue(
+            html.contains(
+                "src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&controls=1&playsinline=1&rel=0\"",
+            ),
+        )
+    }
+
+    @Test
+    fun youtubePlayerIsTheLargestCentredSixteenByNineBox() {
+        val html = youtubeDocument("dQw4w9WgXcQ")
+        // Ruling R8: CSS on our own wrapper only, in units of the stage box (not vw/vh, which
+        // WebView can keep at 0). Full size first for engines without container units.
+        assertTrue(html.contains("container-type: size;"))
+        assertTrue(html.contains("width: 100%;\n        height: 100%;\n        width: min(100cqw, calc(100cqh * 16 / 9));"))
+        assertTrue(html.contains("height: min(100cqh, calc(100cqw * 9 / 16));"))
+        assertFalse(html.contains("calc(100vh"))
+        assertTrue(html.contains("align-items: center;"))
+        assertTrue(html.contains("justify-content: center;"))
     }
 }
