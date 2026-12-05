@@ -139,7 +139,7 @@ internal fun PlayerScreen(
                     onLinkCopied()
                 }
             },
-            onOpen = onOpenOriginal,
+            onOpen = playerOpenAction(state, onOpenOriginal),
         )
     }
 }

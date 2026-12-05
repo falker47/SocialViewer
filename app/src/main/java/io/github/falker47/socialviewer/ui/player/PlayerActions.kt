@@ -28,3 +28,7 @@ internal fun shouldConfirmCopy(sdkInt: Int): Boolean = sdkInt < 33
 
 internal fun shareableUrl(state: ViewerState): String? =
     (state as? ViewerState.Ready)?.content?.shareUrl
+
+/** Before resolve every action is disabled, Open included. */
+internal fun playerOpenAction(state: ViewerState, onOpenOriginal: (() -> Unit)?): (() -> Unit)? =
+    if (state is ViewerState.Loading) null else onOpenOriginal

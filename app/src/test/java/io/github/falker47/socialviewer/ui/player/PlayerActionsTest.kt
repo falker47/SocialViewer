@@ -56,6 +56,18 @@ class PlayerActionsTest {
     }
 
     @Test
+    fun openIsDisabledOnlyBeforeResolve() {
+        val open = {}
+        assertNull(playerOpenAction(ViewerState.Loading("https://x.com/a/status/1"), open))
+        assertEquals(open, playerOpenAction(ViewerState.Error("t", "m", "https://x.com/a/status/1"), open))
+        assertNull(playerOpenAction(ViewerState.Error("t", "m", null), null))
+        val content = SocialContent(
+            "x", "X", "https://x.com/a/status/1", null, null, "https://platform.twitter.com/", "",
+        )
+        assertEquals(open, playerOpenAction(ViewerState.Ready(content), open))
+    }
+
+    @Test
     fun errorCopyMapping() {
         assertEquals(R.string.stage_error_unavailable_title, stageErrorCopyFor(EmbedErrorCode.UNAVAILABLE).titleRes)
         assertEquals(R.string.stage_error_load_title, stageErrorCopyFor(EmbedErrorCode.TIMEOUT).titleRes)
