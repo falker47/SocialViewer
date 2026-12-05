@@ -100,10 +100,9 @@ internal fun resolveCanonicalX(
     )
 }
 
-// widgets.js has produced the embed: its iframe exists, or the script ran (the queue stub
-// above defines no `widgets`).
-private const val X_EMBED_PRODUCED =
-    "document.querySelector('#embed iframe') || (window.twttr && window.twttr.widgets)"
+// widgets.js has produced the embed only once the Tweet iframe exists. The script alone is not
+// enough: it can load and still leave the raw blockquote when the Tweet itself fails.
+private const val X_EMBED_PRODUCED = "document.querySelector('#embed iframe')"
 
 internal fun xDocument(providerHtml: String): String = postDocument(
     head = """

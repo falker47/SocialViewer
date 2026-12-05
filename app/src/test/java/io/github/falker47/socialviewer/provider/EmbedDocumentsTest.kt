@@ -93,13 +93,15 @@ class EmbedDocumentsTest {
     @Test
     fun timeoutRevealsAProducedEmbedAndFailsOnlyWithoutOne() {
         // Ruling R11: a slow but good post is revealed at the timeout. error:timeout means no
-        // embed at all: no iframe, and the widget script never ran.
+        // embed at all. For X only the Tweet iframe counts: widgets.js can load and still leave
+        // the raw blockquote when the Tweet itself fails, and that must show the native error.
         assertTrue(
             post.getValue("x").contains(
-                "if (document.querySelector('#embed iframe') || (window.twttr && window.twttr.widgets)) " +
+                "if (document.querySelector('#embed iframe')) " +
                     "{ svSignal('ready'); } else { svSignal('error:timeout'); }",
             ),
         )
+        assertFalse(post.getValue("x").contains("window.twttr.widgets)"))
         assertTrue(
             post.getValue("bluesky").contains(
                 "if (document.querySelector('#embed iframe') || window.bluesky) " +
