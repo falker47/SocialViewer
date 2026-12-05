@@ -73,6 +73,12 @@ class EmbedDocumentsTest {
     }
 
     @Test
+    fun xAndBlueskyDropTheCardShadowTheirOwnBorderIsEnough() {
+        assertFalse(post.getValue("x").contains("class=\"sv-shadow\""))
+        assertFalse(post.getValue("bluesky").contains("class=\"sv-shadow\""))
+    }
+
+    @Test
     fun providerThemeHooks() {
         assertTrue(post.getValue("x").contains("name=\"twitter:widgets:theme\" content=\"__SV_THEME__\""))
         assertTrue(post.getValue("x").contains("name=\"twitter:dnt\" content=\"on\""))

@@ -139,5 +139,6 @@ internal fun blueskyDocument(providerHtml: String): String {
             </script>
         """.trimIndent(),
         body = """<div id="embed">$themed</div>""",
+        cardShadow = false,
     )
 }

@@ -147,4 +147,5 @@ internal fun xDocument(providerHtml: String): String = postDocument(
           onerror="socialViewerXError()"
         ></script>
     """.trimIndent(),
+    cardShadow = false,
 )
