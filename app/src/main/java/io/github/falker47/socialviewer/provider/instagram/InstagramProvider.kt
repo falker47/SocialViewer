@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.instagram
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.SocialProvider
@@ -23,6 +24,9 @@ class InstagramProvider(
 
     override fun supports(uri: Uri): Boolean =
         InstagramUrlPolicy.supports(uri.scheme, uri.host, uri.path)
+
+    override fun expectedStage(uri: Uri): StageKind =
+        if (uri.pathSegments.firstOrNull() in setOf("reel", "reels")) StageKind.VIDEO else StageKind.POST
 
     override fun resolve(uri: Uri): SocialContent {
         val canonical = canonicalInstagramUrlFor(

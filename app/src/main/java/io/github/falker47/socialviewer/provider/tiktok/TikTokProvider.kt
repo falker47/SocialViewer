@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.tiktok
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderHttpException
 import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
@@ -17,6 +18,8 @@ class TikTokProvider(
 
     override fun supports(uri: Uri): Boolean =
         TikTokUrlPolicy.supports(uri.scheme, uri.host)
+
+    override fun expectedStage(uri: Uri): StageKind = StageKind.VIDEO
 
     override fun resolve(uri: Uri): SocialContent {
         require(supports(uri)) { "URL TikTok non valida" }

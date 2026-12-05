@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 
 interface SocialProvider {
     val id: String
@@ -14,6 +15,9 @@ interface SocialProvider {
      * This diagnostic does not make the URL eligible for resolution.
      */
     fun unsupportedUrlError(uri: Uri): Exception? = null
+
+    /** Best-effort stage shape for a supported URL, known before resolution. */
+    fun expectedStage(uri: Uri): StageKind = StageKind.POST
 
     /**
      * Resolve a public social URL into renderable content.

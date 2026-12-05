@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.youtube
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
@@ -30,6 +31,8 @@ class YouTubeProvider(
             path = uri.path,
             encodedQuery = uri.encodedQuery,
         )
+
+    override fun expectedStage(uri: Uri): StageKind = StageKind.VIDEO
 
     override fun resolve(uri: Uri): SocialContent {
         val videoId = YouTubeUrlPolicy.videoId(
