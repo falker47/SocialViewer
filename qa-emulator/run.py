@@ -189,17 +189,14 @@ def cutout(on):
 def rotate(rot):
     want = "landscape" if rot in (1, 3) else "portrait"
     sh("settings put system accelerometer_rotation 0")
-    for attempt in range(6):
-        if attempt % 2 == 0:
-            sh(f"wm user-rotation lock {rot}", check=False)
+    for _ in range(4):
+        sh(f"wm user-rotation lock {rot}", check=False)
         sh(f"settings put system user_rotation {rot}")
         time.sleep(3)
         if orientation() == want:
             return True
-        # Nudge the setting so WindowManager sees a change.
-        sh(f"settings put system user_rotation {(rot + 1) % 4}")
-        time.sleep(2)
-    print(f"WARNING: rotation {rot} not applied", flush=True)
+    # A portrait-locked activity on top (the launcher) wins over user rotation.
+    print(f"WARNING: rotation {rot} not applied; top activity may lock orientation", flush=True)
     return False
 
 
@@ -266,9 +263,19 @@ def scroll_card(anchor, size):
 
 
 def scenario_onboarding():
+    # Rotate with the app on top: the portrait-locked launcher would otherwise keep the display portrait.
+    configure(False, "threebutton", 1.0)
+    launch(clear=True)
+    wait_for("Open a link", timeout=60)
     configure(True, "threebutton", 1.5)
+    mode = "cold start in landscape"
     launch(clear=True)
     step1, nodes = wait_for("Open a link", timeout=60)
+    if orientation() != "landscape":
+        mode = "rotated to landscape during onboarding"
+        rotate(1)
+        time.sleep(2)
+        step1, nodes = wait_for("Open a link", timeout=60)
     size = display_size()
     orient = "landscape" if size[0] > size[1] else "portrait"
     frames = insets()
@@ -283,7 +290,7 @@ def scenario_onboarding():
         scrolled_next = nxt is not None
     ok_next, hits_next = reachable(nxt, frames, size) if nxt else (False, ["not visible"])
     res = {"tag": TAG, "scenario": "onboarding (1720x1080 480dpi landscape, font 1.5, cutout, 3-button)",
-           "display": size, "orientation": orient, "valid": orient == "landscape",
+           "display": size, "orientation": orient, "mode": mode, "valid": orient == "landscape",
            "insets": frames, "step1": step1 is not None,
            "next_bounds": nxt and nxt["bounds"], "next_reachable": ok_next, "next_overlaps": hits_next,
            "next_needed_scroll": scrolled_next}
@@ -498,7 +505,10 @@ def main():
             ("privacy-gestural", lambda: scenario_privacy("gestural")),
             ("providers", scenario_providers),
         ]
+        only = [x for x in os.environ.get("QA_SCENARIOS", "").split(",") if x]
         for name, fn in steps:
+            if only and name not in only:
+                continue
             try:
                 fn()
             except Exception as e:  # keep going; record the failure

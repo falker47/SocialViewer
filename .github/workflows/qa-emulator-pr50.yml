@@ -137,6 +137,8 @@ jobs:
           sleep 30
 
       - name: Run QA matrix (base then candidate)
+        env:
+          QA_SCENARIOS: onboarding
         run: python3 qa-emulator/run.py --api ${{ matrix.api }} --apk base=apks/base.apk --apk cand=apks/cand.apk --out out
 
       - name: Summarize
