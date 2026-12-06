@@ -145,13 +145,14 @@ def ime_state(label):
 
 
 def display_size():
-    ov = re.findall(r"(\d+)x(\d+)", sh("wm size"))
-    w, h = map(int, ov[-1])
-    rot = sh("dumpsys input | grep -m1 -i 'SurfaceOrientation'", check=False)
-    m = re.search(r"SurfaceOrientation:\s*(\d)", rot)
-    if m and m.group(1) in ("1", "3"):
-        w, h = h, w
-    return w, h
+    """Current framebuffer size (width, height) from the PNG header of a screencap."""
+    data = subprocess.run([ADB, "-s", SERIAL, "exec-out", "screencap", "-p"], capture_output=True, timeout=120).stdout
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def orientation():
+    w, h = display_size()
+    return "landscape" if w > h else "portrait"
 
 
 def intersects(a, b):
@@ -186,9 +187,20 @@ def cutout(on):
 
 
 def rotate(rot):
+    want = "landscape" if rot in (1, 3) else "portrait"
     sh("settings put system accelerometer_rotation 0")
-    sh(f"settings put system user_rotation {rot}")
-    time.sleep(3)
+    for attempt in range(6):
+        if attempt % 2 == 0:
+            sh(f"wm user-rotation lock {rot}", check=False)
+        sh(f"settings put system user_rotation {rot}")
+        time.sleep(3)
+        if orientation() == want:
+            return True
+        # Nudge the setting so WindowManager sees a change.
+        sh(f"settings put system user_rotation {(rot + 1) % 4}")
+        time.sleep(2)
+    print(f"WARNING: rotation {rot} not applied", flush=True)
+    return False
 
 
 def configure(compact_landscape, nav_mode, font):
@@ -196,15 +208,14 @@ def configure(compact_landscape, nav_mode, font):
         sh("wm size 1080x1720")
         sh("wm density 480")
         cutout(True)
-        rotate(1)
     else:
         sh("wm size reset")
         sh("wm density reset")
         cutout(False)
-        rotate(0)
     nav(nav_mode)
     sh(f"settings put system font_scale {font}")
     time.sleep(5)
+    return rotate(1 if compact_landscape else 0)
 
 
 def launch(clear=False):
@@ -259,6 +270,7 @@ def scenario_onboarding():
     launch(clear=True)
     step1, nodes = wait_for("Open a link", timeout=60)
     size = display_size()
+    orient = "landscape" if size[0] > size[1] else "portrait"
     frames = insets()
     dump("onboarding-step1-" + TAG)
     shot("onboarding-step1")
@@ -271,7 +283,8 @@ def scenario_onboarding():
         scrolled_next = nxt is not None
     ok_next, hits_next = reachable(nxt, frames, size) if nxt else (False, ["not visible"])
     res = {"tag": TAG, "scenario": "onboarding (1720x1080 480dpi landscape, font 1.5, cutout, 3-button)",
-           "display": size, "insets": frames, "step1": step1 is not None,
+           "display": size, "orientation": orient, "valid": orient == "landscape",
+           "insets": frames, "step1": step1 is not None,
            "next_bounds": nxt and nxt["bounds"], "next_reachable": ok_next, "next_overlaps": hits_next,
            "next_needed_scroll": scrolled_next}
     step2 = notnow = None
@@ -297,7 +310,7 @@ def scenario_onboarding():
             home = gone is None and edit_text(nodes) is not None
             shot("onboarding-home")
     res["home_after_not_now"] = home
-    res["pass"] = bool(res.get("step1") and res.get("next_reachable") and res.get("step2")
+    res["pass"] = bool(res["valid"] and res.get("step1") and res.get("next_reachable") and res.get("step2")
                        and res.get("not_now_reachable") and home)
     log(res)
 
@@ -307,7 +320,8 @@ def focus_check(label):
     nodes = dump()
     field = edit_text(nodes)
     st = ime_state(label)
-    return {"step": label, "field_focused": bool(field and field["focused"]), "field_text": field and field["text"], **st}
+    return {"step": label, "orientation": orientation(), "field_focused": bool(field and field["focused"]),
+            "field_text": field and field["text"], **st}
 
 
 def clear_field():
@@ -322,9 +336,15 @@ def clear_field():
 
 
 def scenario_focus(compact_landscape, nav_mode, font):
+    # Dismiss onboarding in default portrait first, so a build whose coach mark is unusable
+    # in compact landscape can still be measured on the focus behaviour itself.
+    configure(False, nav_mode, 1.0)
+    launch()
+    ensure_home()
     configure(compact_landscape, nav_mode, font)
     launch()
     ensure_home()
+    start_orient = orientation()
     nodes = dump()
     field = edit_text(nodes)
     kind = "landscape" if compact_landscape else "portrait"
@@ -345,7 +365,9 @@ def scenario_focus(compact_landscape, nav_mode, font):
     ok = bool(checks) and all(c["field_focused"] and c["ime_shown"] for c in checks)
     log({"tag": TAG, "scenario": f"focus {kind} ({'1720x1080 480dpi' if compact_landscape else 'default size'}, "
                                  f"font {font}, {nav_mode}); keyboard height changed by opening it and by rotation",
-         "field_found": field is not None, "checks": checks, "pass": ok})
+         "field_found": field is not None, "start_orientation": start_orient,
+         "valid": start_orient == ("landscape" if compact_landscape else "portrait"),
+         "checks": checks, "pass": ok and start_orient == ("landscape" if compact_landscape else "portrait")})
 
 
 def scenario_privacy(nav_mode, font=1.0):
@@ -355,7 +377,7 @@ def scenario_privacy(nav_mode, font=1.0):
     nodes = dump()
     field = edit_text(nodes)
     res = {"tag": TAG, "scenario": f"privacy link with keyboard (portrait default size, font {font}, {nav_mode})",
-           "field_found": field is not None}
+           "field_found": field is not None, "orientation": orientation()}
     if field:
         tap(field)
         time.sleep(3)
@@ -430,7 +452,9 @@ def scenario_providers():
         texts = [n["text"] or n["desc"] for n in nodes if n["pkg"] == PKG and (n["text"] or n["desc"])][:40]
         png = shot(f"provider-{name}")
         save(f"{TAG}-provider-{name}-logcat.txt", sh("logcat -d -t 400", check=False))
+        notice = next((t for t in texts if "returned HTTP" in t), None)
         log({"tag": TAG, "scenario": f"provider {name}", "url": url, "state": final, "first_terminal": state,
+             "upstream_notice": notice,
              "seconds_to_terminal": round(settle - start, 1), "x_consent_tapped": consent_tapped,
              "webview_seen": webview, "texts": texts, "screenshot": png})
         ensure_home()

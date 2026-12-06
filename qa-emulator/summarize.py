@@ -22,12 +22,15 @@ for r in rows:
         continue
     detail = {k: v for k, v in r.items() if k not in ("tag", "scenario", "pass", "insets", "checks", "ime")}
     if "checks" in r:
-        detail["checks"] = [f"{c['step']}: focused={c['field_focused']} ime={c['ime_shown']}" for c in r["checks"]]
-    out.append(f"| {r['tag']} | {s} | {'PASS' if r.get('pass') else 'FAIL'} | `{json.dumps(detail)[:400]}` |")
-out += ["", "| Build | Provider | Final state | First terminal | s | WebView |", "| --- | --- | --- | --- | ---: | --- |"]
+        detail["checks"] = [f"{c['step']} ({c.get('orientation')}): focused={c['field_focused']} ime={c['ime_shown']}"
+                            for c in r["checks"]]
+    verdict = "INVALID (wrong orientation)" if r.get("valid") is False else ("PASS" if r.get("pass") else "FAIL")
+    out.append(f"| {r['tag']} | {s} | {verdict} | `{json.dumps(detail)[:500]}` |")
+out += ["", "| Build | Provider | Final state | First terminal | s | WebView | Upstream notice |",
+        "| --- | --- | --- | --- | ---: | --- | --- |"]
 for r in rows:
     s = r.get("scenario", "")
     if s.startswith("provider "):
         out.append(f"| {r['tag']} | {s[9:]} | {r.get('state')} | {r.get('first_terminal')} | "
-                   f"{r.get('seconds_to_terminal')} | {r.get('webview_seen')} |")
+                   f"{r.get('seconds_to_terminal')} | {r.get('webview_seen')} | {(r.get('upstream_notice') or '')[:60]} |")
 print("\n".join(out))
