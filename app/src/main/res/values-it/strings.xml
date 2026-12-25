@@ -81,6 +81,7 @@
     <string name="error_title_provider_configuration">Provider non configurato</string>
     <string name="error_title_unavailable">Contenuto non disponibile</string>
     <string name="error_content_unavailable_format">Questo contenuto %1$s non è disponibile.</string>
+    <string name="error_not_embeddable_format">Questo post non si può mostrare qui. Aprilo su %1$s.</string>
     <string name="error_title_open_failed">Impossibile aprire il contenuto</string>
     <string name="error_unexpected">Si è verificato un errore inatteso.</string>
     <string name="error_title_connection_failed">Connessione non riuscita</string>

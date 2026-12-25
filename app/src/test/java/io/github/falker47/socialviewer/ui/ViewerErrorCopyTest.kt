@@ -6,6 +6,7 @@ import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.ProviderHttpException
 import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
+import io.github.falker47.socialviewer.provider.ProviderNotEmbeddableException
 import io.github.falker47.socialviewer.provider.ProviderPolicyBlockedException
 import io.github.falker47.socialviewer.provider.UnsupportedProviderException
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
@@ -137,6 +138,15 @@ class ViewerErrorCopyTest {
                 expectedArgs = listOf("TikTok", 200),
                 english = "Invalid response from TikTok (HTTP 200). Try again.",
                 italian = "Risposta non valida da TikTok (HTTP 200). Riprova.",
+            ),
+            MessageCase(
+                error = ProviderNotEmbeddableException("Instagram", "private-link-token"),
+                titleRes = R.string.error_title_open_failed,
+                messageRes = R.string.error_not_embeddable_format,
+                resourceName = "error_not_embeddable_format",
+                expectedArgs = listOf("Instagram"),
+                english = "This post can’t be shown here. Open it on Instagram.",
+                italian = "Questo post non si può mostrare qui. Aprilo su Instagram.",
             ),
             MessageCase(
                 error = PinterestPinRequiredException(),

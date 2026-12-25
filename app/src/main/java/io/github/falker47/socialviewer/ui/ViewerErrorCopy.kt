@@ -6,6 +6,7 @@ import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.ProviderHttpException
 import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
+import io.github.falker47.socialviewer.provider.ProviderNotEmbeddableException
 import io.github.falker47.socialviewer.provider.ProviderPolicyBlockedException
 import io.github.falker47.socialviewer.provider.UnsupportedProviderException
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
@@ -77,6 +78,12 @@ internal fun viewerErrorCopyFor(error: Throwable): ViewerErrorCopy =
         is ProviderConfigurationException -> ViewerErrorCopy(
             titleRes = R.string.error_title_provider_configuration,
             messageRes = R.string.error_provider_not_configured_format,
+            messageArgs = listOf(error.providerName),
+        )
+
+        is ProviderNotEmbeddableException -> ViewerErrorCopy(
+            titleRes = R.string.error_title_open_failed,
+            messageRes = R.string.error_not_embeddable_format,
             messageArgs = listOf(error.providerName),
         )
 

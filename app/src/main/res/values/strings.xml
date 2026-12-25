@@ -82,6 +82,7 @@
     <string name="error_title_provider_configuration">Provider not configured</string>
     <string name="error_title_unavailable">Content unavailable</string>
     <string name="error_content_unavailable_format">%1$s content isn’t available.</string>
+    <string name="error_not_embeddable_format">This post can’t be shown here. Open it on %1$s.</string>
     <string name="error_title_open_failed">Can’t open content</string>
     <string name="error_unexpected">An unexpected error occurred.</string>
     <string name="error_title_connection_failed">Connection failed</string>

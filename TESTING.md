@@ -214,6 +214,15 @@ Record PASS only if every native web escape opens in a browser outside SocialVie
 
 Instagram `l=1` is an observed first-party browser behaviour, **not** a documented stable Meta API. The web action does **not** prove in-app Instagram playback. Do not relax embedded WebView navigation or cookies without a separately verified bounded playback path.
 
+### Public Instagram Reel that cannot be embedded (physical-device gate)
+
+Meta's oEmbed answers HTTP 400 with `error_subcode` 2207046 ("The requested media is private") for some public Reels too. Release, Link QA and Play QA then load the first-party Reel page without oEmbed metadata.
+
+1. In Play QA open `https://www.instagram.com/reel/Dg01PSKRB2R/`. The Reel must load and play inside the app, with no title, author or thumbnail from oEmbed.
+2. Open a Reel from an account that is really private. Its video must **not** appear; record what Instagram shows instead.
+3. Open a Reel link with a made-up code. The app must show **Contenuto non disponibile** / **Content unavailable**.
+4. Open `https://www.instagram.com/reel/DfNMUcrBOxp/`. Title, author and playback must be unchanged.
+
 ### QA-only first-party Instagram Reel playback feasibility (spike PR #40)
 
 This is an experiment on the separately installed `Link QA` package only. Play / debug / release keep the existing Instagram official oEmbed. The QA variant loads the original first-party Instagram Reel webpage at `?l=1` inside its WebView, without modifying the provider page's DOM, cookies policy or media files.

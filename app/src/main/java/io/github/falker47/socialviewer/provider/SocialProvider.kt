@@ -33,6 +33,12 @@ class ProviderContentUnavailableException(
     val technicalDetail: String,
 ) : IllegalStateException(technicalDetail)
 
+/** The content exists, but the provider does not allow it to be embedded. */
+class ProviderNotEmbeddableException(
+    val providerName: String,
+    val technicalDetail: String,
+) : IllegalStateException(technicalDetail)
+
 class ProviderPolicyBlockedException(
     val providerName: String,
     val userMessage: String,
