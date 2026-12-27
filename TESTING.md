@@ -214,6 +214,15 @@ Record PASS only if every native web escape opens in a browser outside SocialVie
 
 Instagram `l=1` is an observed first-party browser behaviour, **not** a documented stable Meta API. The web action does **not** prove in-app Instagram playback. Do not relax embedded WebView navigation or cookies without a separately verified bounded playback path.
 
+### Public Instagram Reel that cannot be embedded (physical-device gate)
+
+Meta's oEmbed answers HTTP 400 with `error_subcode` 2207046 ("The requested media is private") for some public Reels too. Release, Link QA and Play QA then load the first-party Reel page without oEmbed metadata.
+
+1. In Play QA open `https://www.instagram.com/reel/Dg01PSKRB2R/`. The Reel must load and play inside the app, with no title, author or thumbnail from oEmbed.
+2. Open a Reel from an account that is really private. Its video must **not** appear; record what Instagram shows instead.
+3. Open a Reel link with a made-up code. The app must show **Contenuto non disponibile** / **Content unavailable**.
+4. Open `https://www.instagram.com/reel/DfNMUcrBOxp/`. Title, author and playback must be unchanged.
+
 ### QA-only first-party Instagram Reel playback feasibility (spike PR #40)
 
 This is an experiment on the separately installed `Link QA` package only. Play / debug / release keep the existing Instagram official oEmbed. The QA variant loads the original first-party Instagram Reel webpage at `?l=1` inside its WebView, without modifying the provider page's DOM, cookies policy or media files.
@@ -304,13 +313,13 @@ Run this only after CI is green on `feature/threads-provider`.
    ```
 2. Build/run on the physical phone used for the existing provider gates.
 3. Public permalink: open one known-public `https://www.threads.com/@<username>/post/<shortcode>/`. It must render a single Threads post without requiring a SocialViewer account or a Threads login.
-4. Shorthand: open one real public `https://www.threads.com/t/<shortcode>/`. It must render through the same provider path.
+4. Shorthand: open one real public `https://www.threads.com/t/<shortcode>/`. It must render through the same provider path. Then paste one link copied from the Threads app Share action (`https://www.threads.com/share/<token>`): it must render the same post.
 5. Legacy compatibility: if you have a real `threads.net` post or `/t/` URL, open it and confirm it normalizes to the current Threads integration rather than being rejected as an unsupported provider.
 6. Unavailable/private/removed: test one known unavailable item. Expected user-facing result is `Questo contenuto Threads non è disponibile.`; no raw expected HTTP 400/404 detail should be shown.
 7. Cookie/login surface: note whether the official embed shows any provider-controlled consent or login UI. Do not sign in. Rendering of the public test post must not depend on a Threads account.
 8. Repeated viewing/site data: open two public Threads posts in sequence, return Home, then reopen one. Confirm there is no SocialViewer history/feed surface and no unnecessary repeated consent caused by WebView disposal.
 9. Clear site data: Settings → **Cancella dati del sito** → confirm. Reopen Threads; provider preferences may legitimately be requested again.
-10. Direct link: in Android **Open by default**, associate SocialViewer with Threads domains where Android allows it. Tap a real Threads shorthand `/t/` link from another app/browser. It should open directly in SocialViewer. Canonical `/@user/post/...` is intentionally paste/Share-only on this Android baseline.
+10. Direct link: in Android **Open by default**, associate SocialViewer with Threads domains where Android allows it. Tap a real Threads shorthand `/t/` link and a `/share/<token>` link from another app/browser. Both should open directly in SocialViewer. Canonical `/@user/post/...` is intentionally paste/Share-only on this Android baseline.
 11. Settings: TikTok, Instagram and Threads are the active/configurable provider rows. Facebook is shown separately as **In pausa** and is not included in the active-provider count.
 12. Main-frame boundary: tap author/profile or other navigational links inside the Threads embed. SocialViewer must not become a Threads browser; main-frame navigation must stay blocked.
 13. Appearance: exercise **Sistema / Chiaro / Scuro** with a Threads item loaded and inspect Home, Settings, loading/error chrome and player surroundings.

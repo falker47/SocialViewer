@@ -26,6 +26,41 @@ class InstagramUrlPolicyTest {
     }
 
     @Test
+    fun recognizesShareShortLinksThatNeedRedirectResolution() {
+        // Real user report (1 Dec 2026): Instagram's Share action produced
+        // /share/<token>, which 302-redirects to /reel/<shortcode>/.
+        assertTrue(
+            InstagramUrlPolicy.supports("https", "www.instagram.com", "/share/BAYSkYEUNg"),
+        )
+        assertNull(
+            InstagramUrlPolicy.canonicalUrl("https", "www.instagram.com", "/share/BAYSkYEUNg"),
+        )
+        assertEquals(
+            "https://www.instagram.com/share/BAYSkYEUNg/",
+            InstagramUrlPolicy.shareUrl("https", "www.instagram.com", "/share/BAYSkYEUNg"),
+        )
+        assertEquals(
+            "https://www.instagram.com/share/reel/BAYSkYEUNg/",
+            InstagramUrlPolicy.shareUrl("https", "instagram.com", "/share/reel/BAYSkYEUNg/"),
+        )
+        assertEquals(
+            "https://www.instagram.com/share/p/BAYSkYEUNg/",
+            InstagramUrlPolicy.shareUrl("https", "instagram.com", "/share/p/BAYSkYEUNg/"),
+        )
+
+        assertNull(InstagramUrlPolicy.shareUrl("http", "www.instagram.com", "/share/BAYSkYEUNg"))
+        assertNull(InstagramUrlPolicy.shareUrl("https", "evil.example", "/share/BAYSkYEUNg"))
+        assertNull(InstagramUrlPolicy.shareUrl("https", "www.instagram.com", "/share/"))
+        assertNull(InstagramUrlPolicy.shareUrl("https", "www.instagram.com", "/share/a%2Fb"))
+        assertNull(
+            InstagramUrlPolicy.shareUrl("https", "www.instagram.com", "/share/stories/BAYSkYEUNg"),
+        )
+        assertNull(
+            InstagramUrlPolicy.shareUrl("https", "www.instagram.com", "/share/BAYSkYEUNg/extra"),
+        )
+    }
+
+    @Test
     fun reelWebFallbackOnlyAcceptsCanonicalInstagramReels() {
         // A real user's public Reel plays after Instagram's "Continue on web" action,
         // which produces the same permalink with ?l=1.

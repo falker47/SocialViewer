@@ -12,7 +12,33 @@ object InstagramUrlPolicy {
         scheme: String?,
         host: String?,
         path: String?,
-    ): Boolean = canonicalUrl(scheme, host, path) != null
+    ): Boolean = canonicalUrl(scheme, host, path) != null || shareUrl(scheme, host, path) != null
+
+    /**
+     * Instagram "Share" short links (/share/<token> or /share/<p|reel>/<token>) redirect to
+     * the real post/Reel. Returns a query-free URL to resolve, or null if it is not one.
+     */
+    fun shareUrl(
+        scheme: String?,
+        host: String?,
+        path: String?,
+    ): String? {
+        if (!scheme.equals("https", ignoreCase = true)) return null
+        if (host?.lowercase() !in allowedHosts) return null
+
+        val segments = pathSegments(path)
+        if (segments.firstOrNull()?.lowercase() != "share") return null
+
+        val rest = when (segments.size) {
+            2 -> listOf(segments[1])
+            3 -> segments[1].lowercase().takeIf { it in supportedKinds }
+                ?.let { kind -> listOf(kind, segments[2]) }
+            else -> null
+        } ?: return null
+        if (!isValidShortcode(rest.last())) return null
+
+        return "https://www.instagram.com/share/${rest.joinToString("/")}/"
+    }
 
     fun canonicalUrl(
         scheme: String?,
@@ -24,11 +50,7 @@ object InstagramUrlPolicy {
         val normalizedHost = host?.lowercase() ?: return null
         if (normalizedHost !in allowedHosts) return null
 
-        val segments = path
-            ?.trim('/')
-            ?.split('/')
-            ?.filter { it.isNotBlank() }
-            .orEmpty()
+        val segments = pathSegments(path)
 
         if (segments.size != 2) return null
 
@@ -66,6 +88,13 @@ object InstagramUrlPolicy {
         if (mobileWebReelUrl(canonical) != allowedWebUrl) return false
         return destinationUrl == allowedWebUrl || destinationUrl == canonical
     }
+
+    private fun pathSegments(path: String?): List<String> =
+        path
+            ?.trim('/')
+            ?.split('/')
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
 
     private fun isValidShortcode(value: String): Boolean =
         value.isNotBlank() &&

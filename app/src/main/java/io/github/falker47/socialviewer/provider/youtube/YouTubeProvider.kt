@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider.youtube
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
@@ -14,6 +15,9 @@ import java.nio.charset.StandardCharsets
 
 private const val YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3/videos"
 private const val YOUTUBE_DOCUMENT_BASE_URL = "https://io.github.falker47.socialviewer/"
+
+// The privacy-enhanced player iframe and the player code it loads.
+private val YOUTUBE_EMBED_HOSTS = setOf("www.youtube-nocookie.com", "www.youtube.com")
 
 class YouTubeProvider(
     private val http: UrlConnectionHttpClient = UrlConnectionHttpClient(),
@@ -30,6 +34,8 @@ class YouTubeProvider(
             path = uri.path,
             encodedQuery = uri.encodedQuery,
         )
+
+    override fun expectedStage(uri: Uri): StageKind = StageKind.VIDEO
 
     override fun resolve(uri: Uri): SocialContent {
         val videoId = YouTubeUrlPolicy.videoId(
@@ -131,6 +137,10 @@ internal fun resolveYouTubeVideo(
         authorName = snippet?.optString("channelTitle")?.takeIf { it.isNotBlank() },
         documentBaseUrl = YOUTUBE_DOCUMENT_BASE_URL,
         embedHtml = youtubeDocument(videoId),
+        stage = StageKind.VIDEO,
+        thumbnailUrl = snippet?.optJSONObject("thumbnails")?.optJSONObject("high")
+            ?.optString("url")?.takeIf { it.isNotBlank() },
+        embedHosts = YOUTUBE_EMBED_HOSTS,
     )
 }
 
@@ -159,10 +169,18 @@ internal fun youtubeDocument(videoId: String): String = """
             align-items: center;
             justify-content: center;
             background: #000;
+            container-type: size;
           }
+          /*
+           * The largest 16:9 box that fits the stage, centred by #stage (spec 7.3). Sized in
+           * container units of #stage: WebView can keep 100vw/100vh at 0 when the document
+           * loads before the view is laid out. Full size where container units are unsupported.
+           */
           #player {
             width: 100%;
             height: 100%;
+            width: min(100cqw, calc(100cqh * 16 / 9));
+            height: min(100cqh, calc(100cqw * 9 / 16));
             border: 0;
             background: #000;
           }

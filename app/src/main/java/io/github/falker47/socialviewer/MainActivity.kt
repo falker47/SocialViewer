@@ -31,7 +31,10 @@ class MainActivity : AppCompatActivity() {
         ProviderRegistry(
             providers = listOf(
                 TikTokProvider(UrlConnectionHttpClient()),
-                InstagramProvider(UrlConnectionHttpClient()),
+                InstagramProvider(
+                    http = UrlConnectionHttpClient(),
+                    reelPageEnabled = BuildConfig.INSTAGRAM_REEL_FIRST_PARTY_ENABLED,
+                ),
                 ThreadsProvider(UrlConnectionHttpClient()),
                 RedditProvider(UrlConnectionHttpClient()),
                 PinterestProvider(UrlConnectionHttpClient()),

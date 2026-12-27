@@ -1,8 +1,13 @@
 package io.github.falker47.socialviewer.provider
 
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
+import io.github.falker47.socialviewer.provider.instagram.InstagramProvider
 import io.github.falker47.socialviewer.provider.pinterest.PinterestProvider
+import io.github.falker47.socialviewer.provider.tiktok.TikTokProvider
+import io.github.falker47.socialviewer.provider.x.XProvider
+import io.github.falker47.socialviewer.provider.youtube.YouTubeProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -77,6 +82,35 @@ class ProviderRegistryTest {
         assertNull(registry.providerFor("https://it.pinterest.com/example_artist/"))
         assertNull(registry.providerFor("https://www.pinterest.com/example_artist/ideas/"))
         assertNull(registry.providerFor("https://www.pinterest.com/search/pins/"))
+    }
+
+    private val hintRegistry = ProviderRegistry(
+        listOf(
+            TikTokProvider(),
+            InstagramProvider(),
+            XProvider(),
+            YouTubeProvider(apiKey = "test"),
+        ),
+    )
+
+    @Test
+    fun hintForVideoProvidersIsVideo() {
+        val hint = hintRegistry.hintFor("https://www.youtube.com/watch?v=dQw4w9WgXcQ")!!
+        assertEquals("youtube", hint.providerId)
+        assertEquals(StageKind.VIDEO, hint.stage)
+        assertEquals(StageKind.VIDEO, hintRegistry.hintFor("https://www.tiktok.com/@a/video/123")!!.stage)
+        assertEquals(StageKind.VIDEO, hintRegistry.hintFor("https://www.instagram.com/reel/ABC123def/")!!.stage)
+    }
+
+    @Test
+    fun hintForPostProvidersIsPost() {
+        assertEquals(StageKind.POST, hintRegistry.hintFor("https://www.instagram.com/p/ABC123def/")!!.stage)
+        assertEquals(StageKind.POST, hintRegistry.hintFor("https://x.com/a/status/1")!!.stage)
+    }
+
+    @Test
+    fun hintForUnsupportedUrlIsNull() {
+        assertNull(hintRegistry.hintFor("https://example.com/x"))
     }
 
     private class RedirectHttpClient(private val finalUrl: String) : UrlConnectionHttpClient() {

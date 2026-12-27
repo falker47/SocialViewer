@@ -23,8 +23,8 @@ class OpenOriginalIntentRegressionTest {
             source.contains("selector = browserSelector"),
         )
         assertEquals(
-            "Three web actions must use the shared browser-only helper",
-            3,
+            "Every web action uses the shared browser-only helper",
+            2,
             Regex("""openOriginalExternal\(context,""").findAll(source).count(),
         )
     }
@@ -50,8 +50,8 @@ class OpenOriginalIntentRegressionTest {
             source.contains("InstagramUrlPolicy.mobileWebReelUrl(url) ?: url"),
         )
         assertTrue(
-            "The three native web actions should all use the same browser escape",
-            Regex("""openOriginalExternal\(context,""").findAll(source).count() == 3,
+            "Every web action uses the shared browser-only helper",
+            Regex("""openOriginalExternal\(context,""").findAll(source).count() == 2,
         )
         assertTrue(
             "The extra Instagram-only web action must be removed",

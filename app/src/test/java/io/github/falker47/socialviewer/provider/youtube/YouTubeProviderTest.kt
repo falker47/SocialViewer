@@ -1,5 +1,7 @@
 package io.github.falker47.socialviewer.provider.youtube
 
+import org.junit.Assert.assertFalse
+import io.github.falker47.socialviewer.domain.StageKind
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
@@ -20,7 +22,10 @@ class YouTubeProviderTest {
                       "items": [{
                         "snippet": {
                           "title": "Example",
-                          "channelTitle": "Example channel"
+                          "channelTitle": "Example channel",
+                          "thumbnails": {
+                            "high": {"url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}
+                          }
                         },
                         "status": {
                           "privacyStatus": "public",
@@ -47,10 +52,15 @@ class YouTubeProviderTest {
         assertEquals("YouTube", content.providerName)
         assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", content.canonicalUrl)
         assertEquals("Example channel", content.authorName)
+        assertEquals(StageKind.VIDEO, content.stage)
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", content.thumbnailUrl)
+        assertEquals(content.canonicalUrl, content.shareUrl)
+        assertFalse(content.awaitsReadySignal)
         assertEquals("https://io.github.falker47.socialviewer/", content.documentBaseUrl)
         assertTrue(content.embedHtml.contains("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"))
         assertTrue(content.embedHtml.contains("autoplay=0"))
         assertTrue(content.embedHtml.contains("rel=0"))
+        assertEquals(setOf("www.youtube-nocookie.com", "www.youtube.com"), content.embedHosts)
         assertTrue(http.requestedUrl.orEmpty().contains("part=snippet,status"))
         assertEquals(
             "io.github.falker47.socialviewer",

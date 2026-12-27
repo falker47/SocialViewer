@@ -32,6 +32,10 @@ class DirectLinkManifestCoverageTest {
         assertTrue(manifestClaims("https://m.instagram.com/reel/CODE_123/"))
         assertTrue(manifestClaims("https://www.threads.com/t/CODE_123/"))
         assertTrue(manifestClaims("https://www.threads.net/t/CODE_123/"))
+        assertTrue(manifestClaims("https://www.threads.com/share/GhDc3AVQg"))
+        assertTrue(manifestClaims("https://threads.net/share/GhDc3AVQg/"))
+        assertFalse(manifestClaims("https://www.threads.com/@alice"))
+        assertFalse(manifestClaims("https://www.threads.com/search?q=share"))
 
         val hosts = viewFilters().flatMapTo(linkedSetOf()) { it.hosts }
 

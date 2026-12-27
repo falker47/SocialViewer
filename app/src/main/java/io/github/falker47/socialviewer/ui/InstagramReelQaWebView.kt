@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -41,11 +42,14 @@ internal fun InstagramReelQaWebView(
     reelWebUrl: String,
     modifier: Modifier = Modifier,
     onContentReady: () -> Unit = {},
+    onLoadFailed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val fullscreenController = remember(context) { EmbedFullscreenController(context) }
     val currentOnContentReady = rememberUpdatedState(onContentReady)
+    val currentOnLoadFailed = rememberUpdatedState(onLoadFailed)
+    val loadFailureReported = remember(reelWebUrl) { booleanArrayOf(false) }
     var navigationBlocked by remember(reelWebUrl) { mutableStateOf(false) }
 
     // A history notification may report SPA URL changes missed by main-frame
@@ -124,6 +128,18 @@ internal fun InstagramReelQaWebView(
                         if (!InstagramUrlPolicy.allowsInAppReelNavigation(reelWebUrl, url)) {
                             failClosed(view)
                         }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        error: WebResourceError,
+                    ) {
+                        super.onReceivedError(view, request, error)
+                        if (!request.isForMainFrame || view.tag != reelWebUrl) return
+                        if (loadFailureReported[0]) return
+                        loadFailureReported[0] = true
+                        currentOnLoadFailed.value.invoke()
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
