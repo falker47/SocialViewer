@@ -1,5 +1,9 @@
 package io.github.falker47.socialviewer.ui
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,6 +17,62 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Android 15+ device QA of insets, the keyboard, or embedded WebViews.
  */
 class EdgeToEdgeContractTest {
+    @Test
+    fun measuredOnboardingCardStaysInsideTheInsetViewport() {
+        val card = IntSize(260, 270)
+        val viewport = IntSize(440, 320)
+        val target = Rect(50f, 200f, 160f, 250f)
+        val below = coachMarkAlignment(target, below = true, gapPx = 54f, safeTopPx = 44)
+        val above = coachMarkAlignment(target, below = false, gapPx = 54f, safeTopPx = 44)
+        assertEquals(IntOffset(90, 50), below.align(card, viewport, LayoutDirection.Ltr))
+        assertEquals(IntOffset(90, 0), above.align(card, viewport, LayoutDirection.Rtl))
+        assertEquals(IntOffset(90, 260), below.align(card, IntSize(440, 800), LayoutDirection.Ltr))
+    }
+
+    @Test
+    fun onboardingCardTallerThanTheViewportStartsAtTheSafeTop() {
+        val target = Rect(50f, 40f, 160f, 90f)
+        val alignment = coachMarkAlignment(target, below = true, gapPx = 54f, safeTopPx = 44)
+        assertEquals(IntOffset(0, 0), alignment.align(IntSize(440, 400), IntSize(440, 320), LayoutDirection.Ltr))
+    }
+
+    @Test
+    fun onboardingCardScrollsInsideTheSafeDrawingArea() {
+        val source = mainSource("java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt").readText()
+        val overlay = source.substringAfter("private fun CoachMarkOverlay(").substringBefore("internal fun coachMarkAlignment(")
+        assertTrue(overlay.contains("WindowInsets.safeDrawing.asPaddingValues()"))
+        assertTrue(overlay.contains("Modifier.fillMaxSize().padding(safeArea).padding(margin)"))
+        assertTrue(overlay.contains("contentAlignment = coachMarkAlignment("))
+        assertTrue(overlay.contains("Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp))"))
+        listOf("onNext", "onSkip", "onConfigure").forEach { action ->
+            assertTrue(action, overlay.contains("onClick = $action"))
+        }
+    }
+
+    @Test
+    fun keyboardPaddingStaysOnHomeAndOffThePlayerChrome() {
+        val source = mainSource("java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt").readText()
+        val player = source.substringAfter("is ViewerState.Loading, is ViewerState.Ready, is ViewerState.Error ->")
+            .substringBefore("if (screen == AppScreen.Viewer && state == ViewerState.Home)")
+        assertTrue(player.contains("modifier = Modifier.padding(chromePadding).consumeWindowInsets(chromePadding),"))
+        assertFalse(player.contains("imePadding"))
+        assertEquals(1, Regex("""\.imePadding\(\)""").findAll(source).count())
+    }
+
+    @Test
+    fun homeConsumesScaffoldPaddingBeforeApplyingKeyboardInsets() {
+        val source = mainSource("java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt").readText()
+        val home = source.substringAfter("ViewerState.Home -> HomeScreen(").substringBefore("is ViewerState.XConsent")
+        assertTrue(home.contains("Modifier.padding(padding).consumeWindowInsets(padding).imePadding()"))
+    }
+
+    @Test
+    fun homeKeepsASingleInputCompositionAcrossKeyboardHeightChanges() {
+        val source = mainSource("java/io/github/falker47/socialviewer/ui/SocialViewerApp.kt").readText()
+        val home = source.substringAfter("private fun HomeScreen(").substringBefore("private fun HomePrimaryContent(")
+        assertEquals(1, Regex("""\bHomePrimaryContent\s*\(""").findAll(home).count())
+    }
+
     @Test
     fun activityEnablesEdgeToEdgeAfterSuperAndBeforeCompose() {
         val source = mainSource("java/io/github/falker47/socialviewer/MainActivity.kt").readText()
