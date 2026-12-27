@@ -2,6 +2,7 @@ package io.github.falker47.socialviewer.provider
 
 import android.net.Uri
 import io.github.falker47.socialviewer.domain.SocialContent
+import io.github.falker47.socialviewer.domain.StageKind
 
 interface SocialProvider {
     val id: String
@@ -15,6 +16,9 @@ interface SocialProvider {
      */
     fun unsupportedUrlError(uri: Uri): Exception? = null
 
+    /** Best-effort stage shape for a supported URL, known before resolution. */
+    fun expectedStage(uri: Uri): StageKind = StageKind.POST
+
     /**
      * Resolve a public social URL into renderable content.
      *
@@ -25,6 +29,12 @@ interface SocialProvider {
 }
 
 class ProviderContentUnavailableException(
+    val providerName: String,
+    val technicalDetail: String,
+) : IllegalStateException(technicalDetail)
+
+/** The content exists, but the provider does not allow it to be embedded. */
+class ProviderNotEmbeddableException(
     val providerName: String,
     val technicalDetail: String,
 ) : IllegalStateException(technicalDetail)

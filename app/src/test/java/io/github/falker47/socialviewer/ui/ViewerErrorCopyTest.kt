@@ -6,9 +6,11 @@ import io.github.falker47.socialviewer.provider.ProviderConfigurationException
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import io.github.falker47.socialviewer.provider.ProviderHttpException
 import io.github.falker47.socialviewer.provider.ProviderInvalidResponseException
+import io.github.falker47.socialviewer.provider.ProviderNotEmbeddableException
 import io.github.falker47.socialviewer.provider.ProviderPolicyBlockedException
 import io.github.falker47.socialviewer.provider.UnsupportedProviderException
 import io.github.falker47.socialviewer.provider.pinterest.PinterestPinRequiredException
+import io.github.falker47.socialviewer.provider.pinterest.PinterestPinUnavailableException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -138,6 +140,15 @@ class ViewerErrorCopyTest {
                 italian = "Risposta non valida da TikTok (HTTP 200). Riprova.",
             ),
             MessageCase(
+                error = ProviderNotEmbeddableException("Instagram", "private-link-token"),
+                titleRes = R.string.error_title_open_failed,
+                messageRes = R.string.error_not_embeddable_format,
+                resourceName = "error_not_embeddable_format",
+                expectedArgs = listOf("Instagram"),
+                english = "This post can’t be shown here. Open it on Instagram.",
+                italian = "Questo post non si può mostrare qui. Aprilo su Instagram.",
+            ),
+            MessageCase(
                 error = PinterestPinRequiredException(),
                 titleRes = R.string.error_title_unsupported_link,
                 messageRes = R.string.error_pinterest_pin_required,
@@ -145,6 +156,15 @@ class ViewerErrorCopyTest {
                 expectedArgs = emptyList(),
                 english = "This Pinterest link did not lead to a supported public Pin. Open a direct link to the Pin.",
                 italian = "Questo link Pinterest non ha portato a un Pin pubblico supportato. Apri il link diretto al Pin.",
+            ),
+            MessageCase(
+                error = PinterestPinUnavailableException(),
+                titleRes = R.string.stage_error_unavailable_title,
+                messageRes = R.string.stage_error_unavailable_body,
+                resourceName = "stage_error_unavailable_body",
+                expectedArgs = emptyList(),
+                english = "It may have been deleted or made private.",
+                italian = "Potrebbe essere stato eliminato o reso privato.",
             ),
             MessageCase(
                 error = UnsupportedProviderException("https://example.org/private-link-token"),
