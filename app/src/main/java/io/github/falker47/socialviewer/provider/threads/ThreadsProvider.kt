@@ -8,6 +8,7 @@ import io.github.falker47.socialviewer.provider.SocialProvider
 import io.github.falker47.socialviewer.provider.postDocument
 import org.json.JSONObject
 import java.net.URI
+import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -27,17 +28,41 @@ class ThreadsProvider(
         ThreadsUrlPolicy.supports(uri.scheme, uri.host, uri.path)
 
     override fun resolve(uri: Uri): SocialContent {
-        val canonical = ThreadsUrlPolicy.canonicalUrl(
+        val canonical = canonicalThreadsUrlFor(
             scheme = uri.scheme,
             host = uri.host,
             path = uri.path,
-        ) ?: error("URL Threads non supportata")
+            http = http,
+        )
 
         return resolveCanonicalThreads(
             canonicalUrl = canonical,
             http = http,
         )
     }
+}
+
+internal fun canonicalThreadsUrlFor(
+    scheme: String?,
+    host: String?,
+    path: String?,
+    http: UrlConnectionHttpClient,
+): String {
+    ThreadsUrlPolicy.canonicalUrl(scheme, host, path)?.let { return it }
+
+    val shareUrl = ThreadsUrlPolicy.shareUrl(scheme, host, path)
+        ?: error("URL Threads non supportata")
+
+    // Only the bare share path is sent (no query); the landing page must be a public
+    // post, otherwise (unknown token, login wall, profile, foreign host) it is unavailable.
+    val landing = runCatching { URI(http.resolveFinalUrl(shareUrl)) }
+        .getOrElse { error -> if (error is URISyntaxException) null else throw error }
+
+    return landing?.let { ThreadsUrlPolicy.canonicalUrl(it.scheme, it.host, it.path) }
+        ?: throw ProviderContentUnavailableException(
+            providerName = "Threads",
+            technicalDetail = "Il link di condivisione Threads non porta a un post pubblico",
+        )
 }
 
 internal fun resolveCanonicalThreads(

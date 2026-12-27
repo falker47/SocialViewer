@@ -48,7 +48,7 @@
             </intent-filter>
 
             <!--
-                Threads shorthand URLs can be constrained safely on every supported Android
+                Threads shorthand and /share/ URLs can be constrained safely on every supported Android
                 version. Canonical /@user/post/... links remain paste/Share-only because the
                 legacy path matcher cannot express exactly one username segment without
                 overclaiming profile/feed surfaces.
@@ -59,9 +59,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" android:host="threads.com" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="threads.com" android:pathPrefix="/share/" />
                 <data android:scheme="https" android:host="*.threads.com" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="*.threads.com" android:pathPrefix="/share/" />
                 <data android:scheme="https" android:host="threads.net" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="threads.net" android:pathPrefix="/share/" />
                 <data android:scheme="https" android:host="*.threads.net" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="*.threads.net" android:pathPrefix="/share/" />
             </intent-filter>
 
             <!--

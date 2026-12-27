@@ -53,6 +53,31 @@ class ThreadsUrlPolicyTest {
     }
 
     @Test
+    fun recognizesShareShortLinksThatNeedRedirectResolution() {
+        // Real user report (27 Dec 2026): Threads' Share action produced
+        // /share/<token>, which 302-redirects to /@<user>/post/<shortcode>.
+        assertTrue(
+            ThreadsUrlPolicy.supports("https", "www.threads.com", "/share/GhDc3AVQg"),
+        )
+        assertNull(
+            ThreadsUrlPolicy.canonicalUrl("https", "www.threads.com", "/share/GhDc3AVQg"),
+        )
+        listOf("www.threads.com", "threads.com", "www.threads.net", "threads.net").forEach { host ->
+            assertEquals(
+                "https://www.threads.com/share/GhDc3AVQg/",
+                ThreadsUrlPolicy.shareUrl("https", host, "/share/GhDc3AVQg/"),
+            )
+        }
+
+        assertNull(ThreadsUrlPolicy.shareUrl("http", "www.threads.com", "/share/GhDc3AVQg"))
+        assertNull(ThreadsUrlPolicy.shareUrl("https", "threads.example.com", "/share/GhDc3AVQg"))
+        assertNull(ThreadsUrlPolicy.shareUrl("https", "www.threads.com", "/share/"))
+        assertNull(ThreadsUrlPolicy.shareUrl("https", "www.threads.com", "/share/a%2Fb"))
+        assertNull(ThreadsUrlPolicy.shareUrl("https", "www.threads.com", "/share/GhDc3AVQg/extra"))
+        assertNull(ThreadsUrlPolicy.shareUrl("https", "www.threads.com", "/t/GhDc3AVQg/"))
+    }
+
+    @Test
     fun rejectsProfilesUnsupportedRoutesHttpAndLookalikeHosts() {
         assertFalse(ThreadsUrlPolicy.supports("https", "www.threads.com", "/@alice/"))
         assertFalse(ThreadsUrlPolicy.supports("https", "www.threads.com", "/@alice/replies/ABC/"))

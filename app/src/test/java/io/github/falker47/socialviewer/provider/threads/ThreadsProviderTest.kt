@@ -3,6 +3,8 @@ package io.github.falker47.socialviewer.provider.threads
 import io.github.falker47.socialviewer.network.UrlConnectionHttpClient
 import io.github.falker47.socialviewer.provider.ProviderContentUnavailableException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +37,58 @@ class ThreadsProviderTest {
             http.requestedUrl.orEmpty()
                 .startsWith("https://graph.threads.com/oembed?url="),
         )
+    }
+
+    @Test
+    fun shareShortLinkResolvesToCanonicalPostWithoutTrackingQuery() {
+        val http = RedirectingHttpClient(
+            "https://www.threads.com/@denisstein.ia/post/DhdDFBzCgGV?xmt=AQG07CCo5sa4&slof=1",
+        )
+
+        val canonical = canonicalThreadsUrlFor(
+            scheme = "https",
+            host = "www.threads.com",
+            path = "/share/GhDc3AVQg",
+            http = http,
+        )
+
+        assertEquals("https://www.threads.com/@denisstein.ia/post/DhdDFBzCgGV/", canonical)
+        assertEquals("https://www.threads.com/share/GhDc3AVQg/", http.resolvedUrl)
+    }
+
+    @Test
+    fun directLinksDoNotNeedRedirectResolution() {
+        val http = RedirectingHttpClient("https://example.com/should-not-be-used")
+
+        val canonical = canonicalThreadsUrlFor(
+            scheme = "https",
+            host = "threads.net",
+            path = "/t/ABC_123/",
+            http = http,
+        )
+
+        assertEquals("https://www.threads.com/t/ABC_123/", canonical)
+        assertNull(http.resolvedUrl)
+    }
+
+    @Test
+    fun shareLinksLandingOutsidePublicPostsAreUnavailable() {
+        listOf(
+            // Threads answers 200 without redirecting when the token does not exist.
+            "https://www.threads.com/share/GhDc3AVQg/",
+            "https://www.threads.com/login/?next=%2Fshare%2FGhDc3AVQg",
+            "https://www.threads.com/@alice",
+            "https://evil.example/@alice/post/ABC_123/",
+        ).forEach { landing ->
+            assertThrows(ProviderContentUnavailableException::class.java) {
+                canonicalThreadsUrlFor(
+                    scheme = "https",
+                    host = "www.threads.com",
+                    path = "/share/GhDc3AVQg",
+                    http = RedirectingHttpClient(landing),
+                )
+            }
+        }
     }
 
     @Test(expected = ProviderContentUnavailableException::class)
@@ -73,6 +127,17 @@ class ThreadsProviderTest {
         override fun get(url: String): UrlConnectionHttpClient.Response {
             requestedUrl = url
             return response
+        }
+    }
+
+    private class RedirectingHttpClient(
+        private val finalUrl: String,
+    ) : UrlConnectionHttpClient() {
+        var resolvedUrl: String? = null
+
+        override fun resolveFinalUrl(url: String): String {
+            resolvedUrl = url
+            return finalUrl
         }
     }
 }

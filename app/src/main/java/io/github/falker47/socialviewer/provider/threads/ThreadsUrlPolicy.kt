@@ -12,7 +12,28 @@ object ThreadsUrlPolicy {
         scheme: String?,
         host: String?,
         path: String?,
-    ): Boolean = canonicalUrl(scheme, host, path) != null
+    ): Boolean = canonicalUrl(scheme, host, path) != null || shareUrl(scheme, host, path) != null
+
+    /**
+     * Threads "Share" short links (/share/<token>) redirect to the real post.
+     * Returns a query-free URL to resolve, or null if it is not one.
+     */
+    fun shareUrl(
+        scheme: String?,
+        host: String?,
+        path: String?,
+    ): String? {
+        if (!scheme.equals("https", ignoreCase = true)) return null
+        if (host?.lowercase() !in allowedHosts) return null
+
+        val segments = pathSegments(path)
+        if (segments.size != 2 || !segments[0].equals("share", ignoreCase = true)) return null
+
+        val token = segments[1]
+        if (!isValidShortcode(token)) return null
+
+        return "https://www.threads.com/share/$token/"
+    }
 
     fun canonicalUrl(
         scheme: String?,
@@ -24,11 +45,7 @@ object ThreadsUrlPolicy {
         val normalizedHost = host?.lowercase() ?: return null
         if (normalizedHost !in allowedHosts) return null
 
-        val segments = path
-            ?.trim('/')
-            ?.split('/')
-            ?.filter { it.isNotBlank() }
-            .orEmpty()
+        val segments = pathSegments(path)
 
         return when {
             segments.size == 3 &&
@@ -49,6 +66,13 @@ object ThreadsUrlPolicy {
             else -> null
         }
     }
+
+    private fun pathSegments(path: String?): List<String> =
+        path
+            ?.trim('/')
+            ?.split('/')
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
 
     private fun isValidUsername(value: String): Boolean =
         value.isNotBlank() &&

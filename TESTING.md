@@ -313,13 +313,13 @@ Run this only after CI is green on `feature/threads-provider`.
    ```
 2. Build/run on the physical phone used for the existing provider gates.
 3. Public permalink: open one known-public `https://www.threads.com/@<username>/post/<shortcode>/`. It must render a single Threads post without requiring a SocialViewer account or a Threads login.
-4. Shorthand: open one real public `https://www.threads.com/t/<shortcode>/`. It must render through the same provider path.
+4. Shorthand: open one real public `https://www.threads.com/t/<shortcode>/`. It must render through the same provider path. Then paste one link copied from the Threads app Share action (`https://www.threads.com/share/<token>`): it must render the same post.
 5. Legacy compatibility: if you have a real `threads.net` post or `/t/` URL, open it and confirm it normalizes to the current Threads integration rather than being rejected as an unsupported provider.
 6. Unavailable/private/removed: test one known unavailable item. Expected user-facing result is `Questo contenuto Threads non è disponibile.`; no raw expected HTTP 400/404 detail should be shown.
 7. Cookie/login surface: note whether the official embed shows any provider-controlled consent or login UI. Do not sign in. Rendering of the public test post must not depend on a Threads account.
 8. Repeated viewing/site data: open two public Threads posts in sequence, return Home, then reopen one. Confirm there is no SocialViewer history/feed surface and no unnecessary repeated consent caused by WebView disposal.
 9. Clear site data: Settings → **Cancella dati del sito** → confirm. Reopen Threads; provider preferences may legitimately be requested again.
-10. Direct link: in Android **Open by default**, associate SocialViewer with Threads domains where Android allows it. Tap a real Threads shorthand `/t/` link from another app/browser. It should open directly in SocialViewer. Canonical `/@user/post/...` is intentionally paste/Share-only on this Android baseline.
+10. Direct link: in Android **Open by default**, associate SocialViewer with Threads domains where Android allows it. Tap a real Threads shorthand `/t/` link and a `/share/<token>` link from another app/browser. Both should open directly in SocialViewer. Canonical `/@user/post/...` is intentionally paste/Share-only on this Android baseline.
 11. Settings: TikTok, Instagram and Threads are the active/configurable provider rows. Facebook is shown separately as **In pausa** and is not included in the active-provider count.
 12. Main-frame boundary: tap author/profile or other navigational links inside the Threads embed. SocialViewer must not become a Threads browser; main-frame navigation must stay blocked.
 13. Appearance: exercise **Sistema / Chiaro / Scuro** with a Threads item loaded and inspect Home, Settings, loading/error chrome and player surroundings.
